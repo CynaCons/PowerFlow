@@ -505,7 +505,11 @@ def tests_that_prove_nothing(project: Project, meta: dict, files: list[str], the
         return ["No test file changed, so nothing new is proven. If your tests live somewhere unusual, add the pattern to "
                 '"tests" in .powerflow/config.json. If they sit inside the source files, close with --untried "why".']
     passed = lambda results: {(t["group"], t["name"]) for r in results for t in r["tests"] if t["status"] == "passed"}
-    old = passed(proof.in_a_copy(project, meta["base"], files))
+    before = proof.in_a_copy(project, meta["base"], files)
+    if any(r["exit"] == 124 for r in before):
+        return ["The tests did not finish on the old code, so they show nothing about it. Often one waits for something that only the new "
+                "code does. Give that wait a limit, or raise \"timeout\" in .powerflow/config.json."]
+    old = passed(before)
     again = proof.in_a_copy(project, project.snapshot(f"{meta['id']}/control"), files)
     control, ran = passed(again), {(t["group"], t["name"]) for r in again for t in r["tests"]}
     mark = [p for p in proof.proofs(project, meta["id"]) if p["complete"]][-1]

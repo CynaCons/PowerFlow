@@ -404,3 +404,12 @@ def test_srs_proof_012_a_test_that_only_works_in_the_project(repo):
     repo.write("app.py", "x = 3\n")
     repo.flow("proof", ok=False)
     assert "last proof failed" in repo.flow("close", ok=False)
+
+
+def test_srs_proof_013_an_old_run_that_was_cut_off_shows_nothing(repo):
+    repo.feature(repo.open(size="M", files="app.py,tests/*"))
+    name = next((repo.root / "tests").glob("test_*io*.py"), repo.root / "tests/test_export.py")
+    name.write_text("import time\nimport app\nwhile not hasattr(app, 'export'):\n    time.sleep(0.1)\n" + name.read_text())
+    repo.config(timeout=8)
+    repo.flow("proof")
+    assert "did not finish on the old code" in repo.flow("close", ok=False)

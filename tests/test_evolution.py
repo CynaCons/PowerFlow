@@ -47,6 +47,13 @@ def exam(repo, tmp_path):
     return repo
 
 
+def wait_for(what, limit=60):
+    end = time.monotonic() + limit
+    while not what():
+        assert time.monotonic() < end, "it never happened"
+        time.sleep(0.05)
+
+
 def candidate(repo, text=SKILL.replace("file.", "file carefully.")):
     folder = repo.root.parent / "candidate"
     folder.mkdir(exist_ok=True)
@@ -116,8 +123,7 @@ def test_srs_evo_009_a_cut_off_try_goes_on(exam):
     folder = candidate(exam)
     work = subprocess.Popen([sys.executable, str(ROOT / "engine/flow.py"), "try", folder, "--go"], cwd=exam.root, env=exam.env(),
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    while not (exam.log.exists() and exam.log.read_text().count("\n") >= 4):
-        time.sleep(0.1)
+    wait_for(lambda: exam.log.exists() and exam.log.read_text().count("\n") >= 4)
     work.send_signal(signal.SIGTERM)
     work.wait(30)
     assert exam.git("worktree", "list").count("\n") == 1
@@ -142,8 +148,7 @@ def test_srs_evo_012_nothing_keeps_running(exam, how):
     exam.config(agent=f"sleep {length}; true", timeout=1 if how == "late" else 600)
     work = subprocess.Popen([sys.executable, str(ROOT / "engine/flow.py"), "try", candidate(exam), "--go"], cwd=exam.root,
                             env=exam.env(), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    while not alive():
-        time.sleep(0.05)
+    wait_for(alive)
     if how != "late":
         work.send_signal(how)
     work.wait(120)
