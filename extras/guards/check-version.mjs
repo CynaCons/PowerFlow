@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Single-version-source guard (PowerFlow METHODOLOGY.md §8). Exactly one file
+// Single-version-source guard (PowerFlow). Exactly one file
 // carries the version; everything else derives from it or is checked here to
 // match. Exit 1 on any drift.
 //   node scripts/check-version.mjs [--tag vX.Y.Z] [--changelog] [--root <repo>]

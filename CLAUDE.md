@@ -5,4 +5,4 @@ agents, including Claude and Codex.
 
 Read and follow [AGENTS.md](AGENTS.md). Keep this file as a lightweight
 compatibility shim so Claude-specific tooling can discover the same guidance
-without duplicating it. The method is [METHODOLOGY.md](METHODOLOGY.md).
+without duplicating it. The method is [skills/powerflow/SKILL.md](skills/powerflow/SKILL.md).

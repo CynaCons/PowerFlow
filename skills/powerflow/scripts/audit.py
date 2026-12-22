@@ -85,7 +85,7 @@ def audit_plan(root: Path) -> None:
             "powerplan append_prose: 'The current iteration is the last heading below that is not marked COMPLETE'")
     if re.search(r"^#+ .*(Recent Achievements|Key Metrics|Quick Summary)", text, re.M):
         add("plan", "medium", "maintained summary/achievements section in the plan header",
-            "drop it; history is the closed iterations, metrics come from powerflow-status (D2)")
+            "drop it; history is the closed iterations, metrics come from powerplan (D2)")
     # non-checkbox bullets inside iterations
     in_iter, in_backlog, bad = False, False, 0
     for line in text.splitlines():
@@ -101,7 +101,7 @@ def audit_plan(root: Path) -> None:
             bad += 1
     if bad:
         add("plan", "low", f"{bad} non-checkbox bullet(s) inside iterations",
-            "iterations hold `- [ ]` tasks only; move prose to the Goal line or the SRS (METHODOLOGY §2.4)")
+            "iterations hold `- [ ]` tasks only; move prose to the Goal line or the SRS")
     currents = re.findall(r"^### (v\d+\.\d+\.\d+)[^\n]*\((current|ACTIVE|IN PROGRESS|WIP)\)", text, re.M | re.I)
     if len(currents) > 1:
         add("plan", "high", f"{len(currents)} iterations marked current/active", "exactly one active iteration; powerplan start_iteration clears the others")
@@ -220,7 +220,7 @@ def audit_tests(root: Path) -> None:
         return
     numbered = [p for p in specs if re.match(r"^\d{2,3}-", p.name)]
     if len(numbered) < len(specs) * 0.8:
-        add("tests", "low", f"{len(specs) - len(numbered)}/{len(specs)} spec files not numbered NN-topic", "number E2E files from the SRS allocator (METHODOLOGY §6)")
+        add("tests", "low", f"{len(specs) - len(numbered)}/{len(specs)} spec files not numbered NN-topic", "number E2E files from the SRS allocator")
 
 
 def audit_pack(root: Path) -> None:

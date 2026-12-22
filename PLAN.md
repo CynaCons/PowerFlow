@@ -102,8 +102,14 @@ a version, so it cannot go stale. Verify: `python scripts/check.py` (plan lint
 - [x] D16 appended (D12 annotated); SKILL.md D12 bullet + loop/report lines, AGENTS.md, templates/AGENTS.md, README rule 3, PRD rule 3 say show_current_iteration verbatim in a code block
 - [x] Version 0.3.1 in plugin.json, package.json, CHANGELOG; commit + push; refresh the installed plugin
 
+### v0.3.2 — Clean base for the engine (COMPLETE)
+**Goal:** Fix the packaging defects found in the 2026-12-22 review and make a merge to main publish the release, so 0.4 to 0.7 can ship on their own.
+- [x] stamp.py works with --plugin no; a CI step stamps a throwaway repo both ways [agent: claude-opus-5.6]
+- [x] Remove references to deleted files and outdated project-specific notes [agent: claude-opus-5.6]
+- [x] release.yml: a merge that changes the version creates the tag and GitHub release [agent: claude-opus-5.6]
+- [x] Smoke test: python scripts/check.py is green and both stamps leave no placeholder [agent: claude-opus-5.6]
+
 ## Backlog
-- autosar-101-training: fold embedded close-the-loop guidance (SIL, debugger, CAN/XCP, datasheets, SDK references) into powerflow-verify once the repo is located (D9)
 - Bidirectional test ↔ requirement map generator for docs/srs/README.md
 - powerflow-audit reports the pack version a project was stamped with
 - Owner names the new project; powerflow-init stamps it (interview, stamp, plan through powerplan, PRD conversation, first commit) (deferred from v0.2.2: owner-dependent; resumes after the v0.3.0 lean rewrite with the one-skill pack) [agent: claude-opus-5]

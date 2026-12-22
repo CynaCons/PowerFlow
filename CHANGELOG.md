@@ -3,6 +3,13 @@
 Release notes are the closed iterations of [PLAN.md](PLAN.md). The version is
 `.claude-plugin/plugin.json`; `package.json` and this file's top section match.
 
+## 0.3.2 — 2026-12-22
+
+**Clean base for the engine.** `stamp.py` works without the plugin installed
+(its settings template was swallowed by `.gitignore`); references to the removed
+handbook are gone; the old proposal page is removed. Merging a new version to
+`main` now creates the tag and the GitHub release.
+
 ## 0.3.1 — 2026-10-08
 
 **Status view at the end of every turn** (D16). Owner: "I want all my agents

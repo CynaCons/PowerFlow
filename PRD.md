@@ -7,7 +7,6 @@ PowerSpawn — as **one skill** that describes it all, so no project re-specifie
 **Home:** [github.com/CynaCons/PowerFlow](https://github.com/CynaCons/PowerFlow) ·
 **Status:** PRD revision 2026-09-19 — D15 *Lean pack* (direction change: 13
 skills → 1; see [DECISIONS.md](DECISIONS.md)). Plan: [PLAN.md](PLAN.md).
-Origin: [docs/proposal-2026-09-18.html](docs/proposal-2026-09-18.html).
 
 ## 1. Problem
 Eleven repos by one author run the same loop and each re-decided how to encode
@@ -62,7 +61,7 @@ Public marketplace listing before two reference projects; an npm package for
 the guards; a second implementation of powerplan's plan model.
 
 ## 8. Decisions
-[DECISIONS.md](DECISIONS.md), D1–D15. Open: D9 (autosar-101-training).
+[DECISIONS.md](DECISIONS.md), one log, append-only.
 
 ## 9. Success criteria
 Two real projects run one full iteration each through the pack with zero

@@ -51,10 +51,9 @@ the plugin was installed (commit f13df1d there). PowerGit's release skill stays
 iteration closes only with screenshots captured from the running app (never
 mocked up). PowerNote's rule, made opt-in.
 
-## D9 — autosar-101-training · 2026-09-18 · OPEN
-Not on this machine. The embedded close-the-loop profile (SIL, debugger,
-CAN/XCP, datasheets, SDKs) stays a note in the smoke recipes until the repo is
-located or the owner summarises it.
+## D9 — Hardware close-the-loop profile · 2026-09-18 · CLOSED 2026-12-22
+The generic form is in the smoke recipes: a hardware project names the way an
+agent can observe the running system. Nothing project-specific belongs here.
 
 ## D10 — PRD once per project · 2026-09-18 (owner)
 Written at start, iterated until it guides the rest, rewritten only on an

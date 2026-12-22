@@ -2,7 +2,7 @@
 
 Agents on PowerFlow improve across sessions by writing Markdown here.
 `AGENTS.md` is the standing briefing; this folder is the durable scratchpad.
-The rules are METHODOLOGY.md §5.2; this file is the local copy of the layout.
+The rules are in the skill (memories and decisions); this file is the layout.
 
 ```
 docs/agents/
