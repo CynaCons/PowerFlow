@@ -255,6 +255,8 @@ def test_srs_proof_002_another_worktree_has_its_own_proof(repo, tmp_path):
 
 
 def test_srs_proof_002_leftovers_of_tools_are_not_source(repo):
+    usual = repo.env()
+    repo.env = lambda: {**usual, "PYTHONDONTWRITEBYTECODE": ""}  # here the leftovers are the point
     (repo.root / ".gitignore").unlink()
     repo.git("commit", "-qam", "no ignore file")
     repo.open()

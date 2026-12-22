@@ -33,7 +33,8 @@ class Repo:
 
     def env(self):
         clean = {k: v for k, v in os.environ.items() if not k.startswith(("CLAUDE", "POWERFLOW"))}
-        return {**clean, "POWERFLOW_HOME": str(self.home), "CLAUDE_CODE_SESSION_ID": self.session,
+        # Python takes a file edited twice in one second for unchanged when its size is the same. Tests are that fast.
+        return {**clean, "PYTHONDONTWRITEBYTECODE": "1", "POWERFLOW_HOME": str(self.home), "CLAUDE_CODE_SESSION_ID": self.session,
                 "CLAUDE_PROJECT_DIR": str(self.root), "GIT_CONFIG_GLOBAL": os.devnull}
 
     def git(self, *args):
