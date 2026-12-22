@@ -49,16 +49,13 @@ For an MCP server: start it over stdio with the SDK client, `initialize`,
 No process to launch: smoke = the public API round-trips on a fixture
 (`python -c "import lib; lib.parse(fixture)"`) plus the packaging test.
 
-## Embedded (D9 — partial until the reference repo is located)
+## Software that runs on hardware
 
-The loop closes by design or not at all. In order of preference: SIL or an
-emulator that runs the firmware and exposes state; a debugger interface the
-agent can drive (registers, memory dump, reflash); bus read/write the agent
-can observe (CAN, XCP); instruments plugged in and queryable. Reference
-material to feed the agent: datasheets, MCU description files (registers,
-addresses), vendor SDK/HAL example projects, the Linux kernel as a C
-reference. Until the project names its observation path in AGENTS.md, this
-skill can only run the unit and typecheck gates and must say so.
+The loop closes by design or not at all. In order of preference: a simulator
+or emulator that runs the real software and exposes its state; a debug
+interface the agent can drive; a log or bus the agent can read. Until the
+project names its observation path in AGENTS.md, only the unit and typecheck
+gates can run here, and the report must say so.
 
 ## Looking at it (UI work only)
 

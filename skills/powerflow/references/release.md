@@ -1,6 +1,6 @@
 # The release ritual — step list
 
-Generic order and refusals (METHODOLOGY.md §8). The project's AGENTS.md (or
+Generic order and refusals. The project's AGENTS.md (or
 its own release notes under `docs/`) supplies the commands, the artifact
 names and the storefront facts; this list supplies the sequence and the
 gates. Distilled from PowerGit `.claude/skills/release/SKILL.md`, RadEAU PRD

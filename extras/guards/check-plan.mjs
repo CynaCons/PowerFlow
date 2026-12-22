@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // PLAN.md structure guard — the CI mirror of powerplan's `check_plan`
-// (PowerFlow D2 / METHODOLOGY.md §2.4). powerplan is the authority and the
+// (PowerFlow D2). powerplan is the authority and the
 // only writer; this script only refuses to merge a plan that drifted.
 //   node scripts/check-plan.mjs [PLAN.md]
 // Checks: duplicate iteration versions, empty titles, more than one current

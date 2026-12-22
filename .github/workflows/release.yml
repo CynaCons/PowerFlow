@@ -1,0 +1,45 @@
+name: Release
+
+# The merge is the release: when plugin.json names a version without a tag,
+# this creates the tag and the GitHub release from the CHANGELOG section.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: v
+        run: |
+          VERSION=$(python3 -c "import json;print(json.load(open('.claude-plugin/plugin.json'))['version'])")
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+          if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" >/dev/null; then echo "skip=true" >> "$GITHUB_OUTPUT"; fi
+          awk -v v="$VERSION" '/^## /{on=($2==v);next} on' CHANGELOG.md > /tmp/notes.md
+      - uses: actions/setup-node@v4
+        if: steps.v.outputs.skip != 'true'
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        if: steps.v.outputs.skip != 'true'
+        with:
+          python-version: "3.12"
+      - if: steps.v.outputs.skip != 'true'
+        run: pip install powerplan-mcp pytest && python scripts/check.py
+      - if: steps.v.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.v.outputs.tag }}
+        run: gh release create "$TAG" --target "$GITHUB_SHA" --title "PowerFlow $TAG" --notes-file /tmp/notes.md

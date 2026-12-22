@@ -25,3 +25,7 @@ jobs:
         run: node extras/guards/check-req-ids.mjs --root . && node extras/guards/check-version.mjs --root . --changelog
       - name: check.py — check_plan, versions, guard tests, one skill
         run: python scripts/check.py
+      - name: A project can be stamped with and without the plugin
+        run: |
+          echo '{"project":"Demo","one_liner":"A demo.","stack":"Python","platform":"cli","dev_command":"true","smoke_command":"true","test_command":"true"}' > /tmp/answers.json
+          for p in yes no; do mkdir /tmp/stamp-$p; python skills/powerflow/scripts/stamp.py --target /tmp/stamp-$p --answers /tmp/answers.json --plugin $p; done

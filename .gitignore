@@ -2,7 +2,7 @@
 __pycache__/
 *.pyc
 node_modules/
-.claude/settings.local.json
+/.claude/settings.local.json
 .claude/worktrees/
 IAC.md
 .powerspawn/
