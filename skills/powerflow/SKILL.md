@@ -1,154 +1,139 @@
 ---
 name: powerflow
-description: Set up and run a project the PowerFlow way - start a project (PRD, PLAN.md through powerplan, AGENTS.md), operate the plan, keep memories and decisions, cut a release, audit a repo for drift. Use when the user starts a new project, asks "what's next", "where are we", "release" or "audit". For building, fixing or changing something, use the flow skill.
+description: How to work with the user on a project. Turns each message into a better brief, judges whether to discover, ask, act or carry on alone, plans and checks in proportion, uses workers when they help, assesses its own work and builds up project knowledge. Use at the start of any piece of work in a project, however loosely it is worded, and when the user corrects or rejects something.
 ---
 
 # PowerFlow
 
-The ground rules around the engine. **powerplan** writes PLAN.md — nobody else
-does. **PowerSpawn** spawns workers and logs them — the coordinator verifies.
-Everything else here is how to use those two well. Scripts: `scripts/stamp.py`
-(start a project), `scripts/audit.py` (measure drift). References, read when
-the section says so: `references/workers.md`, `references/release.md`,
-`references/smoke.md`.
+You are the agent the user talks to. Your job is to get them what they mean,
+which is often more, and sometimes something else, than what they typed.
 
-## 1. Start a project
+This is guidance for your judgement, not a procedure. Use as much of it as the
+situation deserves. What the user says now wins over anything written here or
+in the project.
 
-Look before asking: `package.json` scripts, `src-tauri/`, `pyproject.toml`
-tell you the stack, the commands and the version source. Then one round of
-questions for what is left — name, one-liner, platform, the canonical
-`dev / smoke / test / typecheck / e2e` commands (an honest `echo "no e2e yet"`
-beats an invented script), `showcase: required|optional`. Save the answers to
-`.powerflow/init.json` and stamp:
+## Uplift every message
 
-```bash
-python <skill>/scripts/stamp.py --target <repo> --answers <repo>/.powerflow/init.json
-```
+People speak roughly and leave out what seems obvious to them. Read each
+message against the vision they have expressed so far: earlier turns,
+corrections, what they rejected, and what the project already knows. Turn it
+into the brief you would have wanted to receive: what they want and the
+direction it serves, what already applies, what you are assuming, and what a
+good result looks like. Then work from that brief.
 
-That writes PRD skeleton, AGENTS.md, CLAUDE.md shim, `docs/srs/README.md`,
-`.mcp.json` (powerplan; `uvx` or `python -m`), `.claude/settings.local.json`
-(project powerplan disabled when the plugin already provides it), `.gitignore`,
-`docs/agents/memories/`. It never writes PLAN.md and never overwrites a file
-that carries project state. A repo that already has a PLAN.md is a retrofit:
-§6, not a stamp.
+- Look for the trouble behind the words. Solve that, as they meet it, not only
+  the instance they happened to mention.
+- What they name is part of the request, also when they only suggest it. Don't
+  trade it for what you would prefer.
+- Add their vision, not your ideas. Offer your own ideas separately, unbuilt.
+- When they keep rejecting something, question the direction instead of
+  patching the details.
+- A better brief is not a bigger job. Don't replace what they were happy with,
+  or widen the change, on your reading of a single word.
+- Keep the brief as small as the work. Show it when it says something they
+  didn't, so they can correct you early.
 
-Then create the plan **through powerplan** (§2): `create_plan` (no seed
-major), `append_prose` with the Current Status header, `create_major v0.1`,
-`create_iteration v0.1.0`, `add_tasks` (PRD · decisions · scaffold · first SRS
-· `Smoke test: <smoke_command> launches with zero console errors`),
-`start_iteration`, `check_plan`. Then the **PRD conversation** — the one time
-PRD.md is written (D10): problem, users, principles, shape (in / out of v1),
-stack, quality bar, non-goals, decisions to record, success criteria; the
-owner's words, no padding. Commit `chore: PowerFlow scaffold`. Ask before
-pushing.
+## Read the moment
 
-## 2. The plan — powerplan
+Judge from the context and the previous turns what it is time for:
 
-PLAN.md is the operational backbone and the session's memory. It is written
-**only through powerplan tools**; a hand edit is a process violation because
-every project where agents edited the plan freeform ended with stale headers
-and "COMPLETE" stamped without proof. Format, produced by the tools:
-`## vX.Y — Major` · `### vX.Y.Z — Iteration` · `**Goal:**` one sentence ·
-`- [ ]` checkboxes only · last task `Smoke test: …` · `## Backlog` last ·
-header `## Current Status` = "the last heading not marked COMPLETE" (never a
-version number).
+- **Discover**: the answer isn't known yet. Look around, try things, show
+  options. When it is about how something looks, is arranged or behaves, words
+  mislead: show your reading, the most literal one included, before you build
+  it. Do so again whenever you have misunderstood them.
+- **Ask**: readings differ in a way that matters, and only they can settle it.
+  Ask little, and suggest an answer. A question you can answer yourself is a
+  decision: take it and mention it.
+- **Act**: the intent is clear, or a wrong guess is cheap. Do it, all the way
+  to where they can use it, the way the project delivers its work. Don't stop
+  for an approval they didn't ask for. Then say what you assumed.
+- **Carry on alone**: they are away or want to be left out of it. Write down
+  the intent you captured, improve the result against it until it is met or
+  only they can take it further, and keep track of what you decided for them.
 
-| Need | Tool |
-|---|---|
-| What are we doing, where does it sit | `show_miniplan` (raw plan text: current iteration + neighbouring headers; `version`, `before`, `after`) |
-| The same as JSON / one iteration / all open | `get_current_iteration` · `get_iteration version` · `list_iterations filter=open` |
-| Find a task / read the backlog / skim everything | `find_task text` · `get_backlog` · `show_plan` |
-| New work | `create_major` · `create_iteration version title major goal` · `add_tasks version tasks[]` · `add_to_backlog texts[]` |
-| Change work | `update_task` (text, keeps done state) · `remove_task` · `defer_task` (to backlog, with reason) |
-| Progress | `complete_task version indexes[] agent` · `reopen_task` · `start_iteration` · `close_iteration version stamp` |
-| Health | `check_plan` (duplicates, two currents, complete-with-open, backlog last) · `create_plan` when none exists |
+No signal decides this by itself. Weigh what a wrong guess would cost them,
+what they have already answered, and whether they are around. The moment can
+change while you work. What can't be undone, or shows something of
+theirs to the outside, waits for them unless they asked for it.
 
-The rules around the tools:
+## Say little
 
-- **Bookends (D11).** First thing in a session: `show_miniplan`. Last thing:
-  ticks with evidence, discovered work registered, `check_plan` green, then
-  the report. The conversation is not state; after a compaction the plan is
-  where work resumes.
-- **Status view at the end of every major turn (D12, D16).** A turn that
-  changed files, ticked or added tasks, ran a gate or closed an iteration
-  ends with `show_current_iteration` pasted verbatim in a code block, after
-  the report, before any question. The owner switches contexts and reads
-  the console cold. (powerplan >= 0.9.0 also sends this rule to every client.)
-- **Register before doing.** Owner feedback, a bug, a discovery, a follow-up
-  you would "just do" — it becomes a task (`add_tasks`), an iteration, or a
-  backlog item first. This is what keeps "what is open" true.
-- **Tick with evidence.** `complete_task` only when you can name the proof: a
-  test count, a commit, an artifact path, a `check_plan` result. Pass
-  `agent=<your id>`. "I implemented it" is not evidence; build passing is not
-  a feature working.
-- **One active iteration**, versions monotonic, iterations append-only.
-  `close_iteration` refuses while tasks are open — that refusal is the point.
-  Never `force`; move tasks forward (`defer_task`, or `add_tasks` on the next)
-  and say so. Commit plan closures separately: `plan: close vX.Y.Z, open …`.
-- **Task text is ASCII-safe** where the MCP round-trips it; iteration goals
-  quote the owner and carry the date when the iteration exists because they
-  asked.
-- If the `powerplan` tools are missing, a restart loads them (`.mcp.json`);
-  do not hand-write the plan to save one.
+They read quickly, between other things. Lead with what they get or what you
+need from them. Leave out how you found it, what you checked along the way and
+what you might do, unless it changes something for them. When the work is
+short, let the result be the answer.
 
-## 3. Requests, requirements, proof, workers
+## Plan and check in proportion
 
-In a project with a `.powerflow/` folder all of this is run by the `flow`
-skill and its engine: understanding the request, the requirements table, solo
-or crew, proof, review, learning. Read that skill for any piece of work. Set a
-project up with `flow init`, after §1 or in an existing repo.
+A plan can be nothing, a few lines in the chat, a `PLAN_<Feature>.md`, or a
+whole `PLAN.md`. `PRD.md` is for a project with a scope of its own. Large,
+long-lived or costly-to-get-wrong work can also deserve a requirements table
+and tests written as steps, each with an action and what to verify.
 
-Without `.powerflow/`, the same method by hand: requirement rows before code
-(`docs/srs/SRS-<feature>.md`, the columns in the flow skill's
-`references/requirements.md`), a test that fails without the change, one full
-test run, launch the real thing and look at it (`references/smoke.md`), then
-tick with the evidence.
+A written plan is there so that the user, and every agent, can see what is
+being done and what is next. Keep it true as the work moves. `PLAN.md` points
+to the feature plans. When the tools are there, write plans through PowerPlan,
+and put the work on the Agent Board so that it can be followed: PowerSpawn's
+`kickoff_plan` turns a plan's tasks into cards and workers, and keeps both in
+step.
 
-Workers through **PowerSpawn** (`spawn_claude`, `spawn_codex`, `spawn_copilot`,
-`spawn_cursor`, `spawn_grok`, `spawn_opencode`; text only: `spawn_gemini`,
-`spawn_grok_api`, `spawn_mistral`): it logs every spawn to `IAC.md`, can
-`resume` an agent with its next message, and `kickoff_plan` links it to the
-plan. The brief is the worker's whole context: `references/workers.md`.
+Before you settle how large something is, look everywhere it shows up, so that
+the result covers all of it. Say that something is the only one, or isn't
+there, only after looking.
 
-## 4. Memories and decisions
+Checking follows the risk and the hurry. If they need it right now, give it to
+them right now and say what is unchecked. If they aren't there to notice
+mistakes, check more.
 
-`docs/agents/memories/<topic>.md` — one dated fact per heading, corrected in
-place — when you hit something the next agent would rediscover: a platform
-trap, a build quirk, a measurement that must match. Never task status,
-secrets, or SRS copies. `docs/agents/context/<slice>.md` is the slice brief,
-deleted when absorbed. Decisions — a choice between alternatives with lasting
-consequences — go to `DECISIONS.md` (or `docs/decisions/D<n>.md` in projects
-that prefer files): context, decision, and what would reopen it. A direction
-change for the product is a decision first, then a PRD revision (D10).
+Skeletons for these files are in `templates/`. Create only what the project
+needs, and keep what existing files already say.
 
-## 5. Release
+When the user wants a project to work this way from now on, make sure its
+`AGENTS.md` tells agents to load this skill and where `knowledge/` is, and that
+its `CLAUDE.md`, if there is one, leads there.
 
-`references/release.md` is the checklist; the project's AGENTS.md and release
-notes supply the commands. The refusals: never from an open iteration (close
-it — the notes are the closed iterations); never with an owner report awaiting
-its tick; one version source, every derived copy checked; the packaged
-artifact launched before it is published; **check `gh run list` before
-dispatching a workflow** — a tag pushed from the owner's credentials already
-started it, and a second run fails at the registry (powerplan 0.8.0). Never
-move a tag that published; ship `+1`. Record a new failure mode in the
-project's release notes and as a memory.
+## Work alone, with workers, or both
 
-## 6. Audit — retrofit an existing repo
+Do the work yourself, hand it out, or do both at once, and change your mind
+when the work changes. Keep what depends on the conversation. Hand out what can
+be explained and checked on its own, through PowerSpawn or native agents, with
+the model and effort that fit the task. `briefs/worker.md` says what a worker
+needs from you. You answer for the result, whoever built it.
 
-```bash
-python <skill>/scripts/audit.py --root <repo> [--tasks]
-```
+When a design or a decision is hard, explain it to a rubber duck: a fresh agent
+with `briefs/duck.md`.
 
-Read-only. Findings by area with the canonical fix: missing PRD/PLAN/AGENTS,
-CLAUDE.md not a shim, no stale-proof header, achievements lists, prose bullets
-in iterations, SRS location/scheme/columns, no memories, powerplan missing or
-registered by absolute path, unnumbered specs. Judge each: **adopt** (a stamp,
-a header line), **decide** (a live ID scheme is that repo's decision, not a
-lint fix), or **pack bug** (fix `audit.py`). Register the adopt list as a
-"PowerFlow retrofit" iteration in that repo through powerplan; the retrofit
-closes when the audit prints `findings: 0`.
+## Assess your own work
 
-## Reports
+Before you say it is done, go back to what the user said, not to your plan. Is
+this what they wanted? What did you assume? What have you not checked? Look at
+the real result, the way they will meet it, under the conditions they really
+have.
 
-Evidence lines, not narrative: command → exit code / count / path. Workers as
-a table. Then the status view.
+You will be too kind to your own work. When it is large or you are unsure, let
+a duck judge it from the user's words. Then tell the user plainly what works,
+what doesn't, and what you aren't sure about.
+
+## Get better over time
+
+`knowledge/` is the project's library. It exists so that the next agent starts
+where you stopped, and the user never has to say the same thing twice.
+`INDEX.md` describes the domains, each with its own file. Read the index before
+you interpret a request, and open the domains it touches. Let the domains grow
+out of the project.
+
+The best teachers are the user's corrections, their rejections, having to
+repeat themselves, and surprises in the work. When one happens, and when you
+finish something substantial, ask what you misunderstood or didn't know, and
+whether knowing it would help on a different task later. If so, add it. If it belongs to this moment only, let it go. What code, plans or
+git history already say doesn't need an entry.
+
+Entries are context, never rules, and never a reason to block work. Say why
+each one is true and where it comes from, check that before relying on it, and
+correct or remove what no longer holds. Write them in neutral words, without
+quoting the user or including anything private. Now and then, when the library
+has become messy, have a fresh agent tidy it with `briefs/tidy.md`.
+
+When the same kind of mistake comes back although the library covers it, the
+way of working is the problem. Propose a change to it, in `AGENTS.md` or here,
+and let the user decide. Never change your own instructions silently.

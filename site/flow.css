@@ -9,23 +9,6 @@
 .pf-journey .pf-said{font-size:18px;line-height:1.5}
 .pf-sub{font-weight:600;margin-top:16px!important;margin-bottom:4px!important}
 .pf-journey ul{margin:0;padding-left:18px}
-.pf-card{list-style:none;padding:0!important;display:grid;gap:10px}
-.pf-card span{color:var(--muted)}
-.pf-card .open b{color:var(--fault)}
-.pf-cards{margin-top:28px}
-.pf-scroll{overflow-x:auto;margin-top:28px}
-.pf-loops{margin:0;display:grid;gap:12px}
-.pf-loops>div{border:1px solid var(--rule);border-radius:12px;background:var(--paper);padding:16px 20px;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}
-.pf-loops b{min-width:86px}
-.pf-loops ol{list-style:none;display:flex;flex-wrap:wrap;gap:8px 0;margin:0;padding:0}
-.pf-loops li{display:flex;align-items:center}
-.pf-loops li+li::before{content:'';width:14px;height:7px;margin:0 10px;background:var(--muted);clip-path:polygon(0 42%,62% 42%,62% 0,100% 50%,62% 100%,62% 58%,0 58%)}
-.pf-loops .learn{border-color:var(--tool)}
-.pf-loops .core{background:var(--band)}
-.pf-loops .core span{color:var(--muted)}
 .pt-split>*{min-width:0}
 @media(max-width:860px){.pf-journey{grid-template-columns:minmax(0,1fr)}.pf-journey>li+li{border-left:0;border-top:1px solid var(--rule)}}
-.pt-frame+.pt-small,.pf-journey+.pt-small{margin-top:14px}
-.pt-frame img{height:auto}
-.pf-cards+p{margin-top:28px}
-.pt-grid-2>.pt-frame{align-self:start}
+.pf-journey+.pt-small{margin-top:14px}

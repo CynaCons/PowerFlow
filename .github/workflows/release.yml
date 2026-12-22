@@ -28,16 +28,12 @@ jobs:
           echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
           if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" >/dev/null; then echo "skip=true" >> "$GITHUB_OUTPUT"; fi
           awk -v v="$VERSION" '/^## /{on=($2==v);next} on' CHANGELOG.md > /tmp/notes.md
-      - uses: actions/setup-node@v4
-        if: steps.v.outputs.skip != 'true'
-        with:
-          node-version: 22
       - uses: actions/setup-python@v5
         if: steps.v.outputs.skip != 'true'
         with:
           python-version: "3.12"
       - if: steps.v.outputs.skip != 'true'
-        run: pip install powerplan-mcp pytest pytest-xdist && python scripts/check.py
+        run: pip install powerplan-mcp && python scripts/check.py
       - if: steps.v.outputs.skip != 'true'
         env:
           GH_TOKEN: ${{ github.token }}

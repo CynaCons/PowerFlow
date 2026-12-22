@@ -1,7 +1,26 @@
 # Changelog
 
 Release notes are the closed iterations of [PLAN.md](PLAN.md). The version is
-`.claude-plugin/plugin.json`; `package.json` and this file's top section match.
+`.claude-plugin/plugin.json`, and this file's top section matches it.
+
+## 0.8.0 — 2026-12-22
+
+**Started again, much smaller.** The engine, its hooks, its commands and the
+`.powerflow/` folder are gone. PowerFlow is now one skill.
+
+- Your agent turns each message into a better brief, using what you said before,
+  and judges whether to look around, ask, act or carry on alone.
+- Plans and checks grow with the work. Small things stay small.
+- It works alone, with workers, or both, and can talk hard decisions through
+  with a rubber duck.
+- It assesses its own work against what you asked for.
+- What it learns goes into `knowledge/`, one file per domain.
+- It was compared blind with a plain agent before the release, lost, and was
+  revised. The numbers are in [docs/DESIGN.md](docs/DESIGN.md#what-isnt-known).
+
+**Coming from 0.7:** you can delete `.powerflow/` from your projects. The
+commands `/powerflow:trace`, `/powerflow:improve` and `/powerflow:scout`, and
+the CI guards in `extras/`, no longer exist.
 
 ## 0.7.1 — 2026-12-22
 

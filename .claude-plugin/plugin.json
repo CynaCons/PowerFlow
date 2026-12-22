@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "powerflow",
-  "version": "0.7.1",
-  "description": "Turns a rough request into proven work: hooks that keep every turn on the plan, ASPICE-like requirements tables, checks the engine runs itself, and lessons that build up per project.",
+  "version": "0.8.0",
+  "description": "Helps your agent work out what you mean, plan and check in proportion, work alone or with others, and build up what it knows about your project.",
   "author": {
     "name": "Constantin Chabirand (CynaCons)",
     "url": "https://github.com/CynaCons"
@@ -12,11 +12,10 @@
   "license": "MIT",
   "keywords": [
     "workflow",
-    "requirements",
-    "hooks",
-    "plan",
+    "intent",
+    "planning",
+    "knowledge",
     "agents",
-    "self-improving",
     "powerplan",
     "powerspawn"
   ]
