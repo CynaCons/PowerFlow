@@ -1,7 +1,8 @@
 """Lessons, sleep and reflexes. A correction starts as a lesson and can harden into a reflex.
 
 Lesson strength: a rule you stated starts at 3, a guess at 1 and stays silent
-until it is seen a second time. Use strengthens it, sleep weakens guesses.
+until it is seen a second time. It gets stronger when a request about its files
+goes as predicted. Sleep weakens guesses until they fall silent again.
 """
 from __future__ import annotations
 
@@ -9,7 +10,7 @@ import contextlib
 import re
 from pathlib import Path
 
-from core import Project, Refusal, heard, ledger, log, matches, new_id, now, read_json, write, write_json
+from core import Project, Refusal, heard, ledger, log, matches, new_id, now, read_json, user_home, write, write_json
 
 ACTIVE = 2.0
 CEILING = 5.0
@@ -50,12 +51,23 @@ def said(project: Project, session: str, quote: str) -> bool:
 
 
 def learn(project: Project, session: str, text: str, *, told: str = "", source: str = "",
-          paths: str = "", again: str = "", new: bool = False) -> dict:
+          paths: str = "", again: str = "", new: bool = False, everywhere: bool = False) -> dict:
+    if everywhere:
+        if not told:
+            raise Refusal("Only what the user said themselves goes into every project. Add --told with their words.")
+        if not said(project, session, told):
+            raise Refusal("That quote is not in the user's saved messages.")
+        style = user_home() / "STYLE.md"
+        old = style.read_text(encoding="utf-8") if style.is_file() else "# Style\n\nHow this user wants work done, in every project. Edit it freely.\n\n"
+        with change(project, session, "learned everywhere") as edit:
+            edit(style, f"{old.rstrip()}\n- {text.strip()}\n")
+        return {"id": "STYLE.md", "text": text.strip(), "strength": CEILING}
     if again:
         lesson = read_json(path_of(project, again), {})
         if source and source in lesson["sources"]:
             raise Refusal(f"{again} was already learned from {source}. A second sighting needs a different request.")
-        lesson["strength"] = min(CEILING, lesson["strength"] + 1)
+        lesson["strength"] = min(CEILING, max(3.0, lesson["strength"] + 1))
+        lesson["born"] = requests_closed(project)
         lesson["sources"] = [*lesson["sources"], source or now()[:10]]
     else:
         if not re.match(r"(?i)\s*when\b.+,\s*\S+", text):
@@ -106,7 +118,7 @@ def credit(project: Project, session: str, files: list[str], surprise: float) ->
                      {**lesson, "strength": min(CEILING, lesson["strength"] + 1)})
 
 
-# --- history and temperature -------------------------------------------------------
+# --- history: what to ask, and which checks help -------------------------------------------------------
 
 def history(project: Project) -> list[dict]:
     """Closed requests, newest first. Numbers only: this folder is committed."""
@@ -118,20 +130,56 @@ def requests_closed(project: Project) -> int:
     return len(history(project))
 
 
-def temperature(project: Project) -> float:
-    """0 = nothing surprises it here, 1 = everything does. Starts in the middle."""
-    weight = [0.8 ** i for i in range(len(history(project)))]
-    total = sum(h["surprise"] * w for h, w in zip(history(project), weight))
-    return round((1.5 + total) / (3 + sum(weight)), 2)
+def tendencies(project: Project) -> dict[str, tuple[int, int]]:
+    """Per kind of assumption: how many the user has seen, and how many they overturned. Older ones count less."""
+    seen: dict[str, list[float]] = {}
+    past = [h for h in history(project) if h.get("judged") or h.get("overturned")]
+    for age, h in enumerate(past):
+        weight = 0.95 ** age
+        for kind, n in h.get("assumed", {}).items():
+            entry = seen.setdefault(kind, [0.0, 0.0])
+            entry[0] += n * weight
+            entry[1] += min(n, h.get("overturned", {}).get(kind, 0)) * weight
+    return {k: (round(a, 1), round(b, 1)) for k, (a, b) in seen.items()}
 
 
-def mood(project: Project) -> str:
-    heat = temperature(project)
-    if heat >= 0.45:
-        return f"Temperature {heat}: still learning this project. Ask one short round before M or L work, if someone is there to answer."
-    if heat <= 0.25:
-        return f"Temperature {heat}: this project is familiar. Assume, say what you assumed, and go."
-    return f"Temperature {heat}: ask only when a wrong guess is expensive."
+def advice(project: Project) -> str:
+    """What to ask and what to assume, learned from which assumptions the user overturned."""
+    known = tendencies(project)
+    ask = [f"{k} ({round(wrong)} of {round(n)} wrong)" for k, (n, wrong) in sorted(known.items()) if n >= 2.5 and wrong / n >= 0.3]
+    fine = [k for k, (n, wrong) in sorted(known.items()) if n >= 4.5 and wrong / n < 0.1 and k != "other"]
+    out = []
+    if ask:
+        out.append(f"Your assumptions here were often wrong about: {', '.join(ask)}. Ask about these before you build.")
+    if fine:
+        out.append(f"They were right about: {', '.join(fine)}. Assume, and say so.")
+    if not out:
+        out.append("Not enough is known about what this user wants to be asked. Ask one short round before M or L work, if someone is there to answer.")
+    return " ".join(out)
+
+
+def gates(project: Project) -> dict[str, dict[str, int]]:
+    """What each check did in the closed requests. A check that never changes anything is only a cost."""
+    out: dict[str, dict[str, int]] = {}
+    for h in history(project):
+        for gate, effect in h.get("gates", {}).items():
+            entry = out.setdefault(gate, {"stopped": 0, "changed": 0, "noted": 0, "excused": 0})
+            entry["stopped"] += 1
+            entry[effect] += 1
+    return dict(sorted(out.items(), key=lambda kv: -kv[1]["stopped"]))
+
+
+def gates_view(project: Project) -> str:
+    known, closed = gates(project), requests_closed(project)
+    if not known:
+        return f"No check has stopped one of the {closed} closed requests yet."
+    lines = [f"{closed} closed requests", f"{'check':<14}{'stopped':>8}{'code changed':>14}{'only a note':>13}{'excused':>9}"]
+    lines += [f"{g:<14}{n['stopped']:>8}{n['changed']:>14}{n['noted']:>13}{n['excused']:>9}" for g, n in known.items()]
+    idle = [g for g, n in known.items() if n["stopped"] >= 5 and not n["changed"]]
+    if idle:
+        lines.append(f"Never changed any code: {', '.join(idle)}. Worth proposing to the PowerFlow repository: ask less, or drop it. "
+                     "Careful: a check can also work by being expected.")
+    return "\n".join(lines)
 
 
 # --- sleep --------------------------------------------------------------------------
@@ -152,11 +200,11 @@ def sleep(project: Project, session: str) -> dict:
                 keep.append(lesson)
                 continue
             if lesson["strength"] < ACTIVE and closed - lesson["born"] >= EXPIRES:
-                dropped.append((lesson, "never seen a second time"))
+                dropped.append((lesson, "not seen again for a long time"))
                 edit(where, None)
                 continue
             if lesson["strength"] >= ACTIVE:
-                lesson = {**lesson, "strength": round(max(ACTIVE, lesson["strength"] * DECAY), 2)}
+                lesson = {**lesson, "strength": round(lesson["strength"] * DECAY, 2)}
                 weakened.append(lesson["id"])
                 edit(where, lesson)
             keep.append(lesson)
@@ -277,7 +325,7 @@ def change(project: Project, session: str, event: str, **data):
         else:
             write_json(path, content)
         after = path.read_text(encoding="utf-8") if path.is_file() else None
-        files.append({"path": path.relative_to(project.root).as_posix(), "before": before, "after": after})
+        files.append({"path": path.relative_to(project.root).as_posix() if path.is_relative_to(project.root) else path.as_posix(), "before": before, "after": after})
     step = new_id("OP")
     write_json(project.local / "ops" / f"{step}.json", {"id": step, "at": now(), "event": event, "files": files, **data})
     log(project, event, session, op=step, **data)

@@ -1,6 +1,6 @@
 {
   "name": "powerflow",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
   "description": "PowerFlow: hooks, skills and a small engine. Version source: .claude-plugin/plugin.json (this file must match).",
   "type": "module",

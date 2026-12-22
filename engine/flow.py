@@ -20,10 +20,11 @@ A request
   flow park | resume ID | drop "why"
 
 What it learns
-  flow correct "their words"      the user corrected you
-  flow learn "When X, do Y" [--told "their words"] [--paths GLOBS]
+  flow correct "their words"      the user corrected you. --assumption N [--of ID]: that one was wrong
+  flow learn "When X, do Y" [--told "their words"] [--paths GLOBS] [--everywhere]
   flow learn --again ID           seen a second time
   flow harden "message" --forbid REGEX --in GLOBS --bad "example" [--lesson ID]
+  flow gates                      what each check did for the closed requests
   flow lessons | forget ID "why" | soften ID "why" | sleep | merge A B "text" | undo [OP]
 
 Looking
@@ -180,7 +181,7 @@ def do_close(project, session, a):
     print(f"\nFor the user, in their language and as short as it can be:\n\n{request.card(project, meta)}\n")
     if meta.get("slept"):
         show_sleep(meta["slept"])
-    print(learning.mood(project))
+    print(learning.advice(project))
 
 
 def do_park(project, session, a):
@@ -218,6 +219,10 @@ def do_correct(project, session, a):
         log(project, "corrected", session, request=past["id"] if past else "", words=a.words)
         if past:
             write_json(project.home / "history" / f"{past['id']}.json", {**past, "surprise": max(past["surprise"], 0.8), "corrected_later": True})
+    if a.assumption:
+        about = request.get(project, a.of) if a.of else meta or (request.get(project, past["id"]) if past else {})
+        if about:
+            print(f"Counted: the assumption about {request.overturn(project, session, about, a.assumption)} was wrong.")
     print('Noted. If it will apply again: flow learn "When ..., ..." --told "their words". '
           "If a pattern can catch it: flow harden.")
 
@@ -227,7 +232,7 @@ def do_learn(project, session, a):
         raise Refusal('flow learn "When X, do Y", or flow learn --again <id>.')
     meta = request.current(project, session)
     past = meta or next(iter(learning.history(project)), {})
-    lesson = learning.learn(project, session, a.text or "", told=a.told, source=past.get("id", ""), paths=a.paths, again=a.again, new=a.new)
+    lesson = learning.learn(project, session, a.text or "", told=a.told, source=past.get("id", ""), paths=a.paths, again=a.again, new=a.new, everywhere=a.everywhere)
     if a.told and meta:
         log(project, "corrected", session, request=meta["id"], words=a.told)
     state = "active" if lesson["strength"] >= learning.ACTIVE else "waiting for a second sighting"
@@ -244,7 +249,11 @@ def do_lessons(project, session, a):
         print(f"{l['id']}  {'active ' if l['strength'] >= learning.ACTIVE else 'waiting'}  {l['strength']:<4} {l['kind']:<8} {l['text']}")
     for r in learning.reflexes(project):
         print(f"{r['id']}  reflex   in {r['in']}: {r['message']}")
-    print(learning.mood(project))
+    print(learning.advice(project))
+
+
+def do_gates(project, session, a):
+    print(learning.gates_view(project))
 
 
 def do_forget(project, session, a):
@@ -317,11 +326,13 @@ def parser() -> argparse.ArgumentParser:
     verb("park", do_park)
     verb("resume", do_resume, ("id", {}))
     verb("drop", do_drop, ("why", {}))
-    verb("correct", do_correct, ("words", {}))
-    verb("learn", do_learn, ("text", {"nargs": "?"}), ("--told", opt), ("--paths", opt), ("--again", opt), ("--new", {"action": "store_true"}))
+    verb("correct", do_correct, ("words", {}), ("--assumption", {"type": int, "default": 0}), ("--of", opt))
+    verb("learn", do_learn, ("text", {"nargs": "?"}), ("--told", opt), ("--paths", opt), ("--again", opt), ("--new", {"action": "store_true"}),
+         ("--everywhere", {"action": "store_true"}))
     verb("harden", do_harden, ("message", {}), ("--forbid", {"required": True}), ("--in", {"dest": "where_in", "required": True}),
          ("--bad", {"required": True}), ("--lesson", opt))
     verb("lessons", do_lessons)
+    verb("gates", do_gates)
     verb("forget", do_forget, ("id", {}), ("why", {}))
     verb("soften", do_soften, ("id", {}), ("why", {}))
     verb("sleep", do_sleep)

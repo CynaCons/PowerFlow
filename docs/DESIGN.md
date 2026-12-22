@@ -66,15 +66,26 @@ request confirms it.
 
 **A correction can harden into a reflex.** When a pattern can catch the
 mistake, the lesson becomes a check at the end of every turn. It is accepted
-only if it would have caught the original mistake. Nothing to remember, so
+only if it catches the example of the mistake. Nothing to remember, so
 nothing to forget.
 
-**It sleeps.** After every ten requests guesses get weaker, unconfirmed ones
-go, and look-alikes are offered for merging, four at most. Your own rules are
+**It sleeps.** After every ten requests guesses get weaker until they fall
+silent, old ones go, and look-alikes are offered for merging, four at most. Your own rules are
 never touched. No file is ever rewritten as a whole.
 
-**Temperature** is the recent average surprise. High on a new project, so it
-asks more. Low on a familiar one, so it assumes and tells you.
+**It learns what to ask you.** Each assumption has a kind, such as naming or
+scope. When you correct one, that kind is counted. Often wrong about naming:
+it asks about names before building. Never wrong about scope: it assumes and
+says so. A request you never reacted to counts for nothing, because silence is
+not agreement.
+
+**It measures its own checks.** For each check that stopped a request, the
+history records what followed: the code changed, only a note was added, or it
+was excused. `flow gates` shows which checks earn their place. The engine
+reports it and never removes one by itself.
+
+**Your style goes everywhere.** A rule you state can be kept for all your
+projects.
 
 ## What is borrowed from where
 
@@ -87,7 +98,7 @@ asks more. Low on a familiar one, so it assumes and tells you.
 | Predictive coding | prediction before the work, comparison after | an analogy, my bet |
 | Synaptic homeostasis in sleep ([review](https://pmc.ncbi.nlm.nih.gov/articles/PMC3921176/)) | weaken everything a little, keep what is used | a hypothesis in biology, my bet here |
 | Habits and reflexes | lesson to reflex | my bet |
-| Annealing in physics | temperature decides how much it asks | my bet |
+| Efference copy: the brain predicts what it will sense after its own action | assumptions are predictions of your reaction, corrections are the error | an analogy, my bet |
 
 The numbers in this page are chosen, not measured. `.powerflow/history/`
 collects what is needed to tune them.
@@ -102,7 +113,7 @@ collects what is needed to tune them.
 .powerflow/history/       numbers per closed request   written by the engine
 .powerflow/local/         your words, requests, proofs. Never committed
 docs/srs/SRS-*.md         requirements tables
-~/.powerflow/STYLE.md     your style, for every project. Yours to edit
+~/.powerflow/STYLE.md     your style, for every project. Yours to edit, `--everywhere` adds to it
 ```
 
 ## Limits

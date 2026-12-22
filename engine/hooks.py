@@ -76,7 +76,7 @@ def session_start(project: Project, event: dict) -> dict | None:
     learned = learning.in_use(project)
     if learned:
         parts.append("Learned here:\n" + "\n".join(f"- {l['id']}: {l['text']}" for l in learned))
-    parts.append(learning.mood(project))
+    parts.append(learning.advice(project))
     meta = request.current(project, session)
     if meta:
         prompt = request.section(request.body(project, meta["id"]), "Working prompt")

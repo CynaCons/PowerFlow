@@ -23,7 +23,8 @@ what they think is obvious. Look at the code, the plan and the lessons before
 asking. Then settle three lists: what they **said**, what they **expect**
 without saying it, what you will **assume**.
 
-Ask only when a wrong guess is expensive or can't be undone, in one round, with
+The session start says what you were often wrong about: ask about that. Otherwise
+ask only when a wrong guess is expensive or can't be undone, in one round, with
 your suggestion first. Nobody there to answer: assume, write it down, go on.
 
 ## 2. Compile the prompt and open the request
@@ -111,7 +112,10 @@ is told. Tick the plan with the evidence.
 ## 6. Learn
 
 - The user corrects you: `flow correct "their exact words"` first, then fix it.
+  It was one of your assumptions: add `--assumption N` (and `--of INT-…` if that
+  request is no longer the last one). That is how the engine learns what to ask.
 - They state a rule: `flow learn "When X, do Y" --told "their exact words"`.
+- It holds in all their projects: add `--everywhere`.
 - Closing reports a surprise: at most one lesson, `flow learn "When X, do Y" --paths "src/export/**"`.
   Write the situation and the action, not the story.
 - A pattern can catch the mistake: `flow harden "message" --forbid 'regex' --in '*.md' --bad 'example'`.

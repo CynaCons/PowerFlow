@@ -144,3 +144,11 @@ Nine columns, listed in `docs/srs/README.md`, after Automotive SPICE 4.0 SWE.1.
 Rationale is no longer a column, it goes below the table when it isn't
 obvious. Evidence replaces Trace and is written by the engine. Extends D1; IDs
 stay. Reopen if an existing project needs its own columns.
+
+## D21 — Corrections per kind of assumption, not one temperature · 2026-12-22
+The temperature (average surprise) turned everything the engine knew into one
+number and changed one sentence with it. What it should learn is what to ask.
+Each assumption now carries a kind, and only corrections by the user count as
+errors. Requests the user never reacted to don't count, because silence is not
+agreement. Reopen if after twenty requests the advice has not changed what is
+asked.

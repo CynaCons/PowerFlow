@@ -122,7 +122,7 @@ a version, so it cannot go stale. Verify: `python scripts/check.py` (plan lint
 - [x] Decisions D17-D20, templates, CHANGELOG, version 0.4.0 [agent: claude-opus-5.6]
 - [x] Smoke test: the hooks and one request run in a real Claude Code session [agent: claude-opus-5.6]
 
-### v0.5.0 — First real run (current) (ACTIVE)
+### v0.5.0 — First real run (COMPLETE)
 **Goal:** Build PowerSpawn effort levels with PowerFlow and fix what gets in the way.
 - [x] PowerSpawn effort levels built as a PowerFlow request with a Sonnet worker, released [agent: claude-opus-5.6]
 - [x] Rubber duck round 2 on the running engine [agent: claude-opus-5.6]
@@ -130,10 +130,12 @@ a version, so it cannot go stale. Verify: `python scripts/check.py` (plan lint
 - [x] Done-when lines looked at for real, closing card, side findings, worker briefs, work across repositories [agent: claude-opus-5.6]
 - [x] docs/srs: 8 more requirements, each with a test; skill, crew reference, DESIGN, CHANGELOG [agent: claude-opus-5.6]
 
-### v0.6.0 — Sleep and reflexes
+### v0.6.0 — Sleep and reflexes (current) (ACTIVE)
 **Goal:** What it learns stays small, true and reversible.
-- [ ] improve skill: lessons, reflexes, sleep, undo
-- [ ] Smoke test: python scripts/check.py
+- [x] improve skill: lessons, reflexes, sleep, undo [agent: claude-opus-5.6]
+- [x] Smoke test: python scripts/check.py [agent: claude-opus-5.6]
+- [x] Corrections counted per kind of assumption, checks measured (flow gates), guesses fall silent, style for every project [agent: claude-opus-5.6]
+- [x] docs/srs: 5 more requirements, each with a test; D21, DESIGN, CHANGELOG [agent: claude-opus-5.6]
 
 ### v0.7.0 — Tested evolution and the scout
 **Goal:** A skill change is installed only after it does better on past requests.

@@ -1,0 +1,25 @@
+{
+  "id": "INT-07c5a2",
+  "opened": "2026-12-22T08:23:50.566423Z",
+  "closed": "2026-12-22T08:30:55.977899Z",
+  "size": "M",
+  "crew": "solo",
+  "builder": "solo",
+  "surprise": 0.17,
+  "first_proof": true,
+  "tests": 115,
+  "requirements": [
+    "SRS-LEARN-011",
+    "SRS-LEARN-012",
+    "SRS-LEARN-013",
+    "SRS-LEARN-014",
+    "SRS-LEARN-015"
+  ],
+  "review": null,
+  "gates": {},
+  "assumed": {
+    "design": 2,
+    "scope": 1
+  },
+  "overturned": {}
+}
