@@ -104,6 +104,7 @@ def open_request(project: Project, session: str, title: str, text: str, *, size:
         raise Refusal(f"{busy['id']} is still open in this session. Close it, or set it aside with flow park.")
     check_body(text)
     request = new_id("INT")
+    judged(project, session)
     said = new_words(project, session)
     meta = {"id": request, "title": title, "state": "open", "size": size, "crew": crew, "builder": builder or crew,
             "opened": now(), "heard": now(), "session": session, "files": [f.strip() for f in files.split(",") if f.strip()], "p": p,
@@ -305,72 +306,72 @@ def surprise(project: Project, meta: dict, files: list[str]) -> tuple[float, lis
     return round(score, 2), why
 
 
-def blockers(project: Project, meta: dict, fewer: str = "") -> list[str]:
-    """Everything that stands between this request and closed, all at once."""
+def blockers(project: Project, meta: dict, fewer: str = "") -> list[tuple[str, str]]:
+    """Everything that stands between this request and closed, all at once: which gate, and what to do."""
     out, size = [], meta["size"]
     mark = project.fingerprint()
     changed = project.changed(meta["base"])
     done = [p for p in proof.proofs(project, meta["id"]) if p["complete"]]
     last = done[-1] if done else {}
     if not last:
-        out.append("Nothing is proven yet. Run flow proof.")
+        out.append(("proof", "Nothing is proven yet. Run flow proof."))
     elif last["moved"]:
-        out.append(f"The project changed while the checks ran ({', '.join(last['moved'][:3])}), so the proof is about neither version. "
-                   "If the checks write that file, add it to .gitignore. Then run flow proof again.")
+        out.append(("proof", f"The project changed while the checks ran ({', '.join(last['moved'][:3])}), so the proof is about neither version. "
+                   "If the checks write that file, add it to .gitignore. Then run flow proof again."))
     elif not last["ok"]:
-        out.append("The last proof failed. Fix the first error, then run flow proof once.")
+        out.append(("proof", "The last proof failed. Fix the first error, then run flow proof once."))
     elif last["fingerprint"] != mark:
-        out.append("The code changed after the last proof, so it no longer counts. Run flow proof.")
+        out.append(("proof", "The code changed after the last proof, so it no longer counts. Run flow proof."))
     source = {f: n for f, n in changed.items() if not project.is_test(f) and not f.endswith(".md")
               and not matches(f, project.config["ignore"])}
     limit = project.config["small"]
     if size == "S" and (len(source) > limit["files"] or sum(source.values()) > limit["lines"]):
-        out.append(f"This is no longer small: {len(source)} files, {sum(source.values())} lines. "
-                   "Run flow size M, then add the requirements and tests it needs.")
+        out.append(("size", f"This is no longer small: {len(source)} files, {sum(source.values())} lines. "
+                   "Run flow size M, then add the requirements and tests it needs."))
     if last and not fewer:
         before = [proof.count(p) for p in done if p["fingerprint"] == meta.get("mark")]  # proven after opening, before any change
         lost = max(meta["tests_before"], *before, 0) - proof.count(last)
         if lost > 0:
-            out.append(f"{lost} fewer tests pass than before this request. Bring them back, or close with --fewer-tests \"why\".")
+            out.append(("lost tests", f"{lost} fewer tests pass than before this request. Bring them back, or close with --fewer-tests \"why\"."))
     if size in "ML":
         found = [r for r in req.rows(project) if r.live and r.source and meta["id"] in r.source]
         if not found:
-            out.append(f"No requirement names {meta['id']} as its Source. Add rows to {project.config['requirements']}/SRS-<feature>.md: "
-                       f"| {' | '.join(req.COLUMNS)} |")
-        out += req.odd_ids(project) + req.analyse(project, found)
+            out.append(("requirements", f"No requirement names {meta['id']} as its Source. Add rows to {project.config['requirements']}/SRS-<feature>.md: "
+                       f"| {' | '.join(req.COLUMNS)} |"))
+        out += [("requirements", problem) for problem in req.odd_ids(project) + req.analyse(project, found)]
         by_test = [r for r in found if r.method.lower() == "test"]
         if by_test and last and not proof.tests_of(last):
-            out.append("The checks leave no test report, so no test can be traced to a requirement. Make the test command in "
-                       ".powerflow/config.json write JUnit XML to {junit}.")
+            out.append(("requirements", "The checks leave no test report, so no test can be traced to a requirement. Make the test command in "
+                       ".powerflow/config.json write JUnit XML to {junit}."))
             found = [r for r in found if r not in by_test]
         req.link(found, proof.tests_of(last))
         notes = proof.notes(project)
         for row in found:
             if row.status.lower().startswith("draft"):
-                out.append(f"{row.id} is still a draft. Set it to agreed once its meaning is settled.")
+                out.append(("requirements", f"{row.id} is still a draft. Set it to agreed once its meaning is settled."))
             if not req.verified(row, notes):
                 how = (f"put {row.id} in the name of the test that proves it" if row.method.lower() == "test"
                        else f'record it with flow proof --req {row.id} --note "what you saw"')
-                out.append(f"{row.id} is not verified: {how}.")
+                out.append(("verified", f"{row.id} is not verified: {how}."))
             elif row.method.lower() != "test" and notes[row.id].get("of") != project.product():
-                out.append(f"{row.id} was observed before the code changed. Look again, then record it with flow proof --req {row.id} --note \"...\".")
+                out.append(("verified", f"{row.id} was observed before the code changed. Look again, then record it with flow proof --req {row.id} --note \"...\"."))
     if size in "ML":
         looks, product = meta.get("seen", {}), project.product()
         lines = list(enumerate(done_lines(project, meta), 1))
         blind = [f"{i}. {line}" for i, line in lines if line not in looks]
         if blind:
-            out.append("Nobody looked at this for real yet:\n    " + "\n    ".join(blind) + '\n  flow seen 1 "what you did and saw", '
-                       'or if that is not possible yet: flow seen 1 --open "why".')
-        out += [f'The code changed since you looked at "{line}". Look again: flow seen {i} "...".' for i, line in lines
+            out.append(("looked at", "Nobody looked at this for real yet:\n    " + "\n    ".join(blind) + '\n  flow seen 1 "what you did and saw", '
+                       'or if that is not possible yet: flow seen 1 --open "why".'))
+        out += [("looked at", f'The code changed since you looked at "{line}". Look again: flow seen {i} "...".') for i, line in lines
                 if line in looks and not looks[line]["open"] and looks[line]["of"] != product]
     for i, item in enumerate(meta.get("found", []), 1):
         if not item["then"]:
-            out.append(f'Found on the way and not placed: "{item["text"]}". Put it in the plan or decide against it: flow found {i} --then "...".')
+            out.append(("findings", f'Found on the way and not placed: "{item["text"]}". Put it in the plan or decide against it: flow found {i} --then "...".'))
     if size == "L":
         good = [r for r in meta["reviews"] if r["of"] == mark]
         if not good or good[-1]["verdict"] != "PASS":
-            out.append("Needs a passing independent review of the current code. Get the brief with flow brief and give it to a "
-                       "fresh agent, the powerflow:reviewer if you have it.")
+            out.append(("review", "Needs a passing independent review of the current code. Get the brief with flow brief and give it to a "
+                       "fresh agent, the powerflow:reviewer if you have it."))
     return out
 
 
@@ -379,11 +380,14 @@ def close(project: Project, session: str, meta: dict, fewer: str = "", there: st
     changed = project.changed(meta["base"])
     files = list(changed)
     if not stop and meta["size"] in "ML" and project.is_git and source_changed(project, files) and not untried:
-        stop = tests_that_prove_nothing(project, meta, files, there)
+        stop = [("old code", s) for s in tests_that_prove_nothing(project, meta, files, there)]
         meta["exam"] = not stop
     if stop:
-        log(project, "not closed", session, request=meta["id"], reasons=len(stop))
-        raise Refusal(f"{meta['id']} can't close yet:\n" + "\n".join(f"- {s}" for s in stop))
+        for gate, _ in stop:
+            meta.setdefault("stops", {}).setdefault(gate, project.fingerprint())
+        save(project, meta)
+        log(project, "not closed", session, request=meta["id"], gates=sorted({g for g, _ in stop}))
+        raise Refusal(f"{meta['id']} can't close yet:\n" + "\n".join(f"- {s}" for _, s in stop))
     score, why = surprise(project, meta, files)
     last = [p for p in proof.proofs(project, meta["id"]) if p["complete"]][-1]
     final = project.snapshot(f"{meta['id']}/end")
@@ -397,13 +401,55 @@ def close(project: Project, session: str, meta: dict, fewer: str = "", there: st
         "builder": meta["builder"], "surprise": score, "first_proof": bool(next(
             p for p in proof.proofs(project, meta["id"]) if p["complete"])["ok"]),
         "tests": proof.count(last), "requirements": rows,
-        "review": meta["reviews"][-1]["verdict"] if meta["reviews"] else None})
+        "review": meta["reviews"][-1]["verdict"] if meta["reviews"] else None,
+        "gates": what_the_gates_did(project, meta), "assumed": count_kinds(kinds(project, meta)), "overturned": count_kinds(
+            meta.get("overturned", []))})
     attach(project, session, None)
     log(project, "closed", session, request=meta["id"], surprise=score, why=why)
     learning.credit(project, session, files, score)
     if learning.sleep_due(project):
         meta["slept"] = learning.sleep(project, session)
     return meta
+
+
+WAIVED = {"lost tests": "fewer tests", "old code": "already there"}
+
+
+def what_the_gates_did(project: Project, meta: dict) -> dict[str, str]:
+    """For each check that stopped this request: did the code change after it, was it excused, or was only a note added?"""
+    mark, reasons = project.fingerprint(), meta.get("reasons", {})
+    excused = {g for g, reason in WAIVED.items() if reason in reasons} | ({"old code"} if "not tried on the old code" in reasons else set())
+    return {g: "excused" if g in excused else "changed" if before != mark else "noted" for g, before in meta.get("stops", {}).items()}
+
+
+def kinds(project: Project, meta: dict) -> list[str]:
+    """The kind of each assumption, from its line: '- [naming] The button is called Export.'"""
+    lines = re.findall(r"^\s*(?:[-*]|\d+[.)])\s+(.*)", section(body(project, meta["id"]), "Assumed"), flags=re.M)
+    return [found.group(1).lower() if (found := re.match(r"\[([\w -]{2,20})\]", l)) else "other" for l in lines]
+
+
+def count_kinds(names: list[str]) -> dict[str, int]:
+    return {n: names.count(n) for n in sorted(set(names))}
+
+
+def overturn(project: Project, session: str, meta: dict, number: int) -> str:
+    """The user corrected one of the assumptions. Which kind it was is what the engine learns from."""
+    mine = kinds(project, meta)
+    if not 1 <= number <= len(mine):
+        raise Refusal(f"{meta['id']} has {len(mine)} assumptions, one per line. Which one was wrong?\n{section(body(project, meta['id']), 'Assumed')}")
+    meta.setdefault("overturned", []).append(mine[number - 1])
+    save(project, meta)
+    past = project.home / "history" / f"{meta['id']}.json"
+    if past.is_file():
+        write_json(past, {**read_json(past, {}), "overturned": count_kinds(meta["overturned"])})
+    return mine[number - 1]
+
+
+def judged(project: Project, session: str) -> None:
+    """Silence is not agreement: a closed request counts only once the user has said something after it."""
+    for past in learning.history(project)[:5]:
+        if not past.get("judged") and any(r["at"] > past["closed"] for r in heard(project, session)):
+            write_json(project.home / "history" / f"{past['id']}.json", {**past, "judged": True})
 
 
 def source_changed(project: Project, files: list[str]) -> bool:

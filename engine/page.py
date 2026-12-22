@@ -21,7 +21,7 @@ def trace(project: Project, name: str = "") -> str:
     if not name:
         lines = [f"{m['id']}  {m['state']:<8} {m['size']}  {m['opened'][:16].replace('T', ' ')}  "
                  f"{'surprise ' + format(m['surprise'], '.2f') if 'surprise' in m else '':<14} {m['title']}" for m in every_request(project)[:20]]
-        return "\n".join([*(lines or ["No requests on this machine yet."]), learning.mood(project)])
+        return "\n".join([*(lines or ["No requests on this machine yet."]), learning.advice(project)])
     meta = request.get(project, name)
     text = request.body(project, name)
     out = [f"{name}  {meta['title']}", f"  state      {meta['state']}, size {meta['size']}, {meta['crew']}"]
@@ -105,7 +105,7 @@ def build(project: Project, target: Path) -> str:
     good = sum(req.verified(r, notes) for r in live)
     past = learning.history(project)
     first = sum(h["first_proof"] for h in past)
-    facts = [("Temperature", learning.temperature(project)), ("Closed requests", len(past)),
+    facts = [("Closed requests", len(past)),
              ("First proof passed", f"{first} of {len(past)}"), ("Requirements verified", f"{good} of {len(live)}"),
              ("Lessons", len(learning.lessons(project))), ("Reflexes", len(learning.reflexes(project)))]
     crew = {}
@@ -122,6 +122,10 @@ def build(project: Project, target: Path) -> str:
 <section><h2>What it learned</h2>{table(["Lesson", "Strength", "From", "Text"], [[l["id"], l["strength"], f"{l['kind']}, {', '.join(l['sources'])}", l["text"]] for l in learning.lessons(project)])}
 <h3>Reflexes</h3>{table(["Reflex", "Where", "Message"], [[r["id"], r["in"], r["message"]] for r in learning.reflexes(project)])}
 <h3>Changes to itself</h3>{table(["When", "What", "Undo with"], [[o["at"][:16].replace("T", " "), o["event"] + ": " + ", ".join(str(o[k]) for k in ("lesson", "lessons", "reflex", "skill", "why", "undid") if o.get(k)), f"flow undo {o['op']}" if o.get("op") else ""] for o in ops])}</section>
+<section><h2>What it asks, what it assumes</h2><p>{cell(learning.advice(project))}</p>{table(["Kind of assumption", "Judged by the user", "Overturned"],
+    [[k, f"{n:g}", f"{wrong:g}"] for k, (n, wrong) in sorted(learning.tendencies(project).items())])}</section>
+<section><h2>Which checks help</h2>{table(["Check", "Stopped a request", "Code changed after it", "Only a note", "Excused"],
+    [[g, *n.values()] for g, n in learning.gates(project).items()])}</section>
 <section><h2>Who builds well here</h2>{table(["Builder", "Requests", "First proof passed", "Average surprise"], [[b, len(hs), sum(h["first_proof"] for h in hs), f"{sum(h['surprise'] for h in hs) / len(hs):.2f}"] for b, hs in sorted(crew.items())])}</section>"""
     write(target, f'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
                   f"<title>{cell(project.root.name)}: PowerFlow trace</title><style>{STYLE}</style></head><body><main>{body}</main></body></html>\n")

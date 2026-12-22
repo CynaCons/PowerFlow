@@ -3,6 +3,18 @@
 Release notes are the closed iterations of [PLAN.md](PLAN.md). The version is
 `.claude-plugin/plugin.json`; `package.json` and this file's top section match.
 
+## 0.6.0 — 2026-12-22
+
+**It learns what to ask you.**
+
+- Assumptions have a kind. Correcting one is counted per kind, and the next
+  session is told what to ask and what to assume. This replaces the temperature.
+- `flow gates` shows for each check how often it stopped a request and whether
+  the code changed after it. A check that never helps is visible.
+- Guesses fall silent when nothing confirms them.
+- A rule you state can go into every project (`--everywhere`).
+- New skill `improve`: review, merge, harden, forget, undo, four changes at most.
+
 ## 0.5.0 — 2026-12-22
 
 **Closed means looked at.** What the first real use taught: building effort

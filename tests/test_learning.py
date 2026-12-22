@@ -1,5 +1,8 @@
 import json
+import os
 import re
+
+from conftest import REQUEST
 
 
 def surprise(out):
@@ -89,7 +92,7 @@ def test_srs_learn_007_sleep_spares_what_was_said(repo):
     repo.flow("sleep")
     after = lesson_files(repo)
     assert after[f"{told}.json"] == before[f"{told}.json"]
-    assert json.loads(after[f"{guess}.json"])["strength"] == 2.7
+    assert json.loads(after[f"{guess}.json"])["strength"] == 3.6
     assert f"{waiting}.json" not in after
 
 
@@ -119,15 +122,89 @@ def test_srs_learn_009_everything_can_be_undone(repo):
     assert lesson_files(repo) == start
 
 
-def test_srs_learn_010_temperature(repo):
+def assume(repo, wrong, kind="naming"):
+    """A closed request with one assumption of a kind. The user answers, and corrects it or not."""
+    repo.open(stdin=REQUEST.replace("CSV only.", f"- [{kind}] It is called Export."))
+    repo.write("app.py", f"x = {os.urandom(4).hex()!r}\n")
+    repo.flow("proof")
+    repo.flow("close")
+    repo.said("no, call it Save please" if wrong else "thanks, go on")
+    if wrong:
+        assert "about naming was wrong" in repo.flow("correct", "call it save please", "--assumption", "1")
+
+
+def started(repo):
+    return repo.hook("session-start")["hookSpecificOutput"]["additionalContext"]
+
+
+def test_srs_learn_011_it_learns_what_to_ask(repo):
+    assert "Not enough is known" in started(repo)
+    for wrong in (True, True, False):
+        assume(repo, wrong)
+    repo.close_small()
+    text = started(repo)
+    assert "Ask about these" in text and "naming (2 of 3 wrong)" in text, text
+
+
+def test_srs_learn_011_it_learns_what_to_assume(repo):
+    for _ in range(6):
+        assume(repo, False, "scope")
+    repo.close_small()
+    assert "right about: scope" in started(repo)
+
+
+def test_srs_learn_012_silence_is_not_agreement(repo):
     from core import Project
-    from learning import temperature
-    project = Project(repo.root)
-    assert temperature(project) == 0.5
-    past(repo, 0, 0, 0, 0)
-    assert temperature(project) <= 0.25
-    past(repo, 1, 1, 1, 1)
-    assert temperature(project) >= 0.75
+    from learning import tendencies
+    repo.open(stdin=REQUEST.replace("CSV only.", "- [naming] It is called Export."))
+    repo.write("app.py", "x = 8\n")
+    repo.flow("proof")
+    repo.flow("close")
+    repo.close_small()
+    assert tendencies(Project(repo.root)) == {}
+    repo.said("go on")
+    repo.close_small()
+    assert tendencies(Project(repo.root))["naming"][0] > 0.8
+
+
+def test_srs_learn_013_what_the_checks_did(repo):
+    repo.looks = False
+    request = repo.open(size="M", files="app.py")
+    repo.feature(request)
+    good = repo.read("tests/test_io.py")
+    repo.write("tests/test_io.py", "def test_srs_io_001_exports():\n    assert True\n")
+    repo.flow("proof")
+    repo.flow("seen", "1", "ran it and saw the file")
+    repo.flow("close", ok=False)
+    repo.write("tests/test_io.py", good)
+    repo.flow("proof")
+    repo.flow("found", "the menu flickers")
+    repo.flow("close", ok=False)
+    repo.flow("found", "1", "--then", "in the plan")
+    repo.flow("close")
+    record = json.loads(repo.read(f".powerflow/history/{request}.json"))
+    assert record["gates"] == {"old code": "changed", "findings": "noted"}
+    assert "old code" in repo.flow("gates")
+
+
+def test_srs_learn_014_a_guess_falls_silent(repo):
+    repo.close_small()
+    lesson = repo.flow("learn", "When the app changes, run the demo too").split()[0]
+    repo.close_small()
+    repo.flow("learn", "--again", lesson)
+    assert "run the demo" in started(repo)
+    for _ in range(5):
+        repo.flow("sleep")
+    assert "run the demo" not in started(repo) and "waiting" in repo.flow("lessons")
+
+
+def test_srs_learn_015_style_goes_everywhere(repo, second):
+    repo.said("never use em dashes in anything you write")
+    assert "Only what the user said" in repo.flow("learn", "No em dashes", "--everywhere", ok=False)
+    repo.flow("learn", "No em dashes", "--told", "never use em dashes", "--everywhere")
+    assert "- No em dashes" in started(second)
+    repo.flow("undo")
+    assert "- No em dashes" not in started(second)
 
 
 def test_helpful_lessons_get_stronger(repo):
