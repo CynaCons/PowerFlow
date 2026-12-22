@@ -8,7 +8,10 @@ A request
   flow proof [CHECK ...]          run the project's checks and keep the result
   flow proof --req ID --note ".." evidence for a row a test can't verify
   flow req                        analyse the requirements tables, show what is verified
+  flow seen 1 "what you saw"      a done-when line, tried for real. Or: --open "why not yet"
+  flow found "text"               noticed on the way, not part of it. --then "where it went"
   flow brief                      the brief for an independent reviewer
+  flow brief --worker             the brief for a worker [--paths GLOBS] [--part "what"] [--rows IDS]
   flow review FILE                a verdict from a reviewer outside this session
   flow close                      everything checked, then closed
     --already-there "ID why"      a row describes what already worked
@@ -24,7 +27,7 @@ What it learns
   flow lessons | forget ID "why" | soften ID "why" | sleep | merge A B "text" | undo [OP]
 
 Looking
-  flow trace [ID] | page [FILE] | init
+  flow card [ID] | trace [ID] | page [FILE] | init
 """
 from __future__ import annotations
 
@@ -63,6 +66,10 @@ def do_init(project, session, a):
 def do_open(project, session, a):
     meta = request.open_request(project, session, a.title, stdin(), size=a.size, files=a.files, p=a.p, crew=a.crew, builder=a.builder)
     print(f"{meta['id']} is open ({request.SIZES[a.size]}, {a.crew}).")
+    if not meta["tests_before"] and project.config["checks"]:
+        print("No earlier proof to compare with. Run flow proof before the first edit, so tests that get lost are noticed.")
+    if not request.new_words_kept(project, meta):
+        print("Their words were not captured, because no hook heard them. Put what they said into Said as exactly as you can.")
     if a.size in "ML":
         print(f"Requirements first: rows in {project.config['requirements']}/SRS-<feature>.md with Source {meta['id']}.\n| {' | '.join(req.COLUMNS)} |")
 
@@ -91,7 +98,7 @@ def do_proof(project, session, a):
         if len(a.note.split()) < 4:
             raise Refusal("Say what you did and what you saw, in --note.")
         notes = proof.notes(project)
-        notes[a.req] = {"at": now(), "note": a.note, "method": row.method, "request": meta.get("id", ""), "of": project.fingerprint()}
+        notes[a.req] = {"at": now(), "note": a.note, "method": row.method, "request": meta.get("id", ""), "of": project.product()}
         write_json(project.local / "notes.json", notes)
         log(project, "noted", session, requirement=a.req, note=a.note)
         found = req.rows(project)
@@ -137,7 +144,24 @@ def do_req(project, session, a):
 
 
 def do_brief(project, session, a):
-    print(request.brief(project, request.need(project, session)))
+    meta = request.need(project, session)
+    print(request.worker_brief(project, meta, a.paths, a.part, a.rows) if a.worker else request.brief(project, meta))
+
+
+def do_seen(project, session, a):
+    line = request.seen(project, session, request.need(project, session), a.line, a.note, a.open)
+    print(f"{'Still open' if a.open else 'Seen'}: {line}")
+
+
+def do_found(project, session, a):
+    for i, item in enumerate(request.found(project, session, request.need(project, session), a.text, a.then), 1):
+        print(f"{i}. {item['text']} -> {item['then'] or '?'}")
+
+
+def do_card(project, session, a):
+    past = page.every_request(project)
+    name = a.id or request.current(project, session).get("id") or (past[0]["id"] if past else "")
+    print(request.card(project, request.get(project, name)))
 
 
 def do_review(project, session, a):
@@ -153,6 +177,7 @@ def do_close(project, session, a):
     limit = 0.7 if learning.requests_closed(project) <= 5 else 0.5
     if meta["surprise"] >= limit:
         print('Worth one lesson. What would have made this go as predicted? flow learn "When ..., ..." --paths GLOBS')
+    print(f"\nFor the user, in their language and as short as it can be:\n\n{request.card(project, meta)}\n")
     if meta.get("slept"):
         show_sleep(meta["slept"])
     print(learning.mood(project))
@@ -183,7 +208,7 @@ def do_drop(project, session, a):
 
 
 def do_correct(project, session, a):
-    if not learning.said(project, a.words):
+    if not learning.said(project, session, a.words):
         raise Refusal("Those words are not in the user's saved messages. Quote at least three of them exactly.")
     meta = request.current(project, session)
     if meta:
@@ -283,7 +308,10 @@ def parser() -> argparse.ArgumentParser:
     verb("size", do_size, ("size", size))
     verb("proof", do_proof, ("checks", {"nargs": "*"}), ("--req", opt), ("--note", opt))
     verb("req", do_req)
-    verb("brief", do_brief)
+    verb("brief", do_brief, ("--worker", {"action": "store_true"}), ("--paths", opt), ("--part", opt), ("--rows", opt))
+    verb("seen", do_seen, ("line", {"type": int}), ("note", {"nargs": "?", "default": ""}), ("--open", opt))
+    verb("found", do_found, ("text", {"nargs": "?", "default": ""}), ("--then", opt))
+    verb("card", do_card, ("id", {"nargs": "?", "default": ""}))
     verb("review", do_review, ("file", {}), ("--by", {"default": "outside reviewer"}))
     verb("close", do_close, ("--fewer-tests", opt), ("--already-there", opt), ("--untried", opt))
     verb("park", do_park)

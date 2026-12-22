@@ -29,6 +29,7 @@ class Repo:
 
     def __init__(self, root: Path, home: Path):
         self.root, self.home, self.session = root, home, "s1"
+        self.looks = True  # closing needs an observation. Most tests are about something else
 
     def env(self):
         clean = {k: v for k, v in os.environ.items() if not k.startswith(("CLAUDE", "POWERFLOW"))}
@@ -52,6 +53,9 @@ class Repo:
         return out["hookSpecificOutput"]["additionalContext"] if out else None
 
     def flow(self, *args, stdin="", ok=True):
+        if args[0] == "close" and self.looks:
+            subprocess.run([sys.executable, str(ROOT / "engine/flow.py"), "seen", "1", "opened it and saw it"], cwd=self.root,
+                           capture_output=True, env=self.env())
         done = subprocess.run([sys.executable, str(ROOT / "engine/flow.py"), *args], input=stdin, cwd=self.root,
                               capture_output=True, text=True, encoding="utf-8", env=self.env())
         assert (done.returncode == 0) == ok, f"exit {done.returncode}\n{done.stdout}\n{done.stderr}"
@@ -97,17 +101,28 @@ class Repo:
 
 @pytest.fixture
 def bare(tmp_path):
-    root = tmp_path / "demo"
+    return project_at(tmp_path / "demo", tmp_path / "home")
+
+
+def project_at(root, home, powerflow=False):
     root.mkdir()
-    repo = Repo(root, tmp_path / "home")
+    repo = Repo(root, home)
     subprocess.run(["git", "init", "-q", "-b", "main", str(root)], check=True)
     repo.write("PLAN.md", PLAN)
     repo.write("app.py", "x = 1\n")
     repo.write("tests/test_app.py", "import app\ndef test_x():\n    assert app.x\n")
     repo.write(".gitignore", "__pycache__/\n.pytest_cache/\n")
     repo.git("add", "-A")
+    if powerflow:
+        repo.flow("init")
     repo.git("commit", "-qm", "start")
     return repo
+
+
+@pytest.fixture
+def second(tmp_path):
+    """Another project of the same user."""
+    return project_at(tmp_path / "second", tmp_path / "home", powerflow=True)
 
 
 @pytest.fixture

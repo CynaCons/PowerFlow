@@ -52,6 +52,10 @@ REQUEST
 the chance that the first full proof passes. Closing compares them with what
 happened, and the difference is what the engine learns from.
 
+**Done when** is what you will look at for real at the end, line by line: what
+the user can then do or see, not "tests pass". Begin each line of **Assumed**
+with its kind: `- [naming] The button is called Export.`
+
 From now on follow the working prompt, not the original message. If a newer
 message changes the task, the newer message wins: `flow amend`.
 
@@ -75,8 +79,11 @@ format: `references/requirements.md`.
 
 **Solo** (default): do it yourself. **Crew** (`--crew crew`): only for parts that
 don't touch the same files, at most `max_workers` at once, with the smallest
-model that can do the job. Give each worker the full brief, because it knows
-nothing else: `references/crew.md`.
+model that can do the job. `flow brief --worker --paths "src/export/**"` writes
+the brief: `references/crew.md`.
+
+You notice something that isn't part of the request: `flow found "…"`. It needs
+a destination before closing, usually the plan. Don't fix it on the side.
 
 Write the test before the code, with the requirement ID in its name. For a bug
 the user reported, the test shows what *they* see.
@@ -89,14 +96,17 @@ Take each point seriously, then decide yourself.
 
 ```bash
 flow proof        # runs the project's checks, once
+flow seen 1 "…"   # M, L: each done-when line, tried for real. What you did, what you saw
 flow brief        # L: the brief for a fresh reviewer, powerflow:reviewer if available
 flow close        # lists everything that is missing, or closes. Commit after this: it writes to .powerflow/
 ```
 
 If the engine didn't see the reviewer's verdict, save the review to a file: `flow review FILE`.
 
-Red: read the first error, fix it, run once more. Start the real thing and look
-at it when users will see the change. Tick the plan with the evidence.
+Red: read the first error, fix it, run once more. Tests with fakes verify the
+code. `flow seen` is about the real thing: start it, look at it. Nobody can look
+yet (no account, no device, not released): `flow seen 2 --open "why"`. The user
+is told. Tick the plan with the evidence.
 
 ## 6. Learn
 
@@ -109,9 +119,10 @@ at it when users will see the change. Tick the plan with the evidence.
 
 ## 7. Answer
 
-Lead with what they have now, in a few plain sentences. Then what you assumed
-that they may want to change. Then the proof in one line. If something was
-learned: "Learned: …". No tour of the process. They can ask for
-`/powerflow:trace`.
+Closing prints a card. Answer from it, in their language: first what they have
+now and what is still open, then the assumptions they may want to change, then
+the proof in one line, then what was found or learned. No tour of the process.
+Never leave out an open line or an exception. `flow card` shows it again, and
+they can ask for `/powerflow:trace`.
 
 Their words stay on their machine. Paraphrase in commits, requirements and docs.

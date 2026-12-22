@@ -154,3 +154,73 @@ def test_their_words_can_not_be_written_by_the_agent(repo):
 def test_without_git_the_files_are_no_surprise(repo):
     (repo.root / ".git").rename(repo.root.parent / "gone")
     assert "did not" not in repo.close_small()
+
+
+TWO = REQUEST.replace("- A file is written.", "- A file is written.\n- It opens in\n  a spreadsheet.")
+
+
+def ready_to_close(repo, stdin=TWO):
+    repo.looks = False
+    request = repo.open(size="M", stdin=stdin)
+    repo.feature(request)
+    repo.flow("proof")
+    return request
+
+
+def test_srs_flow_013_done_when_is_looked_at(repo):
+    ready_to_close(repo)
+    repo.flow("seen", "1", "ran export and found the file")
+    out = repo.flow("close", ok=False)
+    assert "It opens in a spreadsheet." in out and "A file is written" not in out
+    repo.flow("seen", "2", "--open", "no spreadsheet on this machine")
+    assert "closed" in repo.flow("close")
+
+
+def test_srs_flow_014_a_look_expires_with_the_code(repo):
+    ready_to_close(repo, REQUEST)
+    repo.flow("seen", "1", "ran export and found the file")
+    repo.write("app.py", repo.read("app.py") + "\n# later\n")
+    repo.flow("proof")
+    assert "changed since you looked" in repo.flow("close", ok=False)
+
+
+def test_srs_flow_015_the_card_says_it_all(repo):
+    request = ready_to_close(repo)
+    repo.flow("seen", "1", "ran export and found the file")
+    repo.flow("seen", "2", "--open", "no spreadsheet on this machine")
+    repo.flow("found", "the menu flickers", "--then", "plan, backlog")
+    repo.write("tests/test_app.py", "")
+    repo.flow("proof")
+    out = repo.flow("close", "--fewer-tests", "the old one tested nothing")
+    card = repo.flow("card", request).strip()
+    assert card in out
+    for part in ("Seen: ran export", "STILL OPEN: It opens in a spreadsheet.", "CSV only.", "1 of 1 requirements", "tested nothing", "the menu flickers → plan"):
+        assert part in card, part
+
+
+def test_srs_flow_016_findings_need_a_destination(repo):
+    repo.open()
+    repo.write("app.py", "x = 5\n")
+    repo.flow("found", "the menu flickers")
+    repo.flow("proof")
+    assert "the menu flickers" in repo.flow("close", ok=False)
+    repo.flow("found", "1", "--then", "in the backlog")
+    assert "the menu flickers → in the backlog" in repo.flow("close")
+
+
+def test_srs_flow_017_the_engine_briefs_workers(repo):
+    repo.said("always write tests for the exporter, and never touch the menu")
+    repo.flow("learn", "When exporting, write tests", "--told", "always write tests", "--paths", "src/export/**")
+    repo.flow("learn", "When near menus, keep away", "--told", "never touch the menu", "--paths", "src/menu/**")
+    repo.feature(repo.open(size="M"))
+    out = repo.flow("brief", "--worker", "--paths", "src/export/csv.py")
+    for part in ("Write export() in app.py", "SRS-IO-001", "When exporting", "src/export/csv.py", "Found:"):
+        assert part in out, part
+    assert "menus" not in out
+
+
+def test_srs_flow_018_words_follow_the_session(repo, second):
+    repo.said("make the export button bigger in the other project")
+    request = second.open()
+    assert "bigger in the other project" in second.read(f".powerflow/local/requests/{request}.md")
+    second.flow("correct", "make the export button bigger")

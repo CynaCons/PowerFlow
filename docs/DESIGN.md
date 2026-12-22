@@ -26,7 +26,7 @@ understands, writes the prompt, then follows it. `crew` hands parts to workers.
 
 **Size decides the ceremony.** Small: a plan task and a proof. Feature: also a
 requirements table and tests. Large: also research, a design, rubber duck
-rounds and an independent review. A small request that grows is stopped at
+rounds and an independent review, and the engine insists on the review. A small request that grows is stopped at
 closing until its size is raised.
 
 **The requirements table is alive.** Nine columns after Automotive SPICE SWE.1.
@@ -41,8 +41,15 @@ double rows, traces each row to its tests, and writes the Evidence column.
 - **Turned around.** For features, the new tests also run on the code from
   before the request. A test that passes there proves nothing, and closing says so.
 - **Reviewed from your words.** The engine writes the reviewer's brief, and a
-  hook reads the verdict from the reviewer's own message. The coordinator
-  can't soften either.
+  hook reads the verdict from the reviewer's own message. The done-when lines and
+  requirements in it are the coordinator's, so your own words come first. A
+  verdict that was typed in instead of witnessed is marked on the card.
+
+**Verified is not validated.** Tests show that the code does what the
+requirements say, often against fakes. Before a feature closes, each done-when
+line is also looked at for real. A line nobody could try stays open, and the
+closing card says so. The card is all you need to read: what you have, what is
+open, what was assumed, the proof, what turned up on the way.
 
 ## The learning
 

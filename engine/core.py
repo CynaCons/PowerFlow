@@ -139,6 +139,10 @@ class Project:
         """Content hash of the project without the plan, the requirements and PowerFlow's own files."""
         return digest(self.content())
 
+    def product(self) -> str:
+        """Content hash of what the user gets: without tests and texts."""
+        return digest({k: v for k, v in self.content().items() if not self.is_test(k) and not k.endswith(".md")})
+
     def content(self) -> dict[str, str]:
         """Every project file with a mark of its content."""
         if not self.is_git:
@@ -280,6 +284,18 @@ def log(project: Project, event: str, session: str = "", **data) -> None:
     line = json.dumps({"at": now(), "session": session, "event": event, **data}, ensure_ascii=False) + "\n"
     with lock(project.local), (project.local / "ledger.jsonl").open("a", encoding="utf-8", newline="\n") as f:
         f.write(line)
+
+
+def heard(project: Project, session: str, event: str = "said") -> list[dict]:
+    """What the user said (or another event), here and to this session in other projects, oldest first."""
+    places = {project.local: project}
+    for root in load_session(session).get("roots", []):
+        if Path(root).is_dir():
+            other = Project(root)
+            places.setdefault(other.local, other)
+    rows = [r for place in places.values() for r in ledger(place)
+            if r["event"] == event and (place is project or r["session"] == session)]
+    return sorted(rows, key=lambda r: r["at"])
 
 
 def ledger(project: Project) -> list[dict]:
