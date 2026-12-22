@@ -50,7 +50,8 @@ class Refusal(Exception):
 # --- git -------------------------------------------------------------------
 
 def git(root: Path, *args: str, env: dict | None = None, check: bool = True) -> str:
-    done = subprocess.run(["git", "-C", str(root), "-c", "core.quotepath=off", *args], capture_output=True, text=True,
+    # Without the second setting git diff writes the index, and its lock can stop a git command the user runs.
+    done = subprocess.run(["git", "-C", str(root), "-c", "core.quotepath=off", "-c", "diff.autoRefreshIndex=false", *args], capture_output=True, text=True,
                           encoding="utf-8", errors="replace", env={**os.environ, **(env or {})})
     if check and done.returncode:
         raise RuntimeError(f"git {args[0]}: {done.stderr.strip()}")

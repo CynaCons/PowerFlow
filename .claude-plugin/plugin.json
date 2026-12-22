@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "powerflow",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "Turns a rough request into proven work: hooks that keep every turn on the plan, ASPICE-like requirements tables, checks the engine runs itself, and lessons that build up per project.",
   "author": {
     "name": "Constantin Chabirand (CynaCons)",

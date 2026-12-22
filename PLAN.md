@@ -144,6 +144,11 @@ a version, so it cannot go stale. Verify: `python scripts/check.py` (plan lint
 - [x] Rubber duck round 3, README, website, family pages [agent: claude-opus-5.6]
 - [x] Smoke test: python scripts/check.py [agent: claude-opus-5.6]
 
+### v0.7.1 — Leave git's index alone (COMPLETE)
+**Goal:** The hooks never get in the way of your own git commands.
+- [x] git diff no longer refreshes the index, SRS-HOOK-013 tested with a touched file [agent: claude-opus-5.6]
+- [x] Smoke test: python scripts/check.py [agent: claude-opus-5.6]
+
 ## Backlog
 - A test that only works with local files (not in git) is excused as an old failure when no earlier proof shows it green
 - Proof goes stale on edits to docs only; several asks per request
