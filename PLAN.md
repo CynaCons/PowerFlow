@@ -29,13 +29,13 @@ versions, skill and links).
 ## v0.9 — A folder, not a plugin
 > Owner, 2026-12-22: no plugins, and clean up what the engine left behind.
 
-### v0.9.0 — Plain folder
+### v0.9.0 — Plain folder (2026-12-22) (COMPLETE)
 **Goal:** PowerFlow is set up, updated and removed as one folder in a project, and nothing of the old engine is left in the repository.
-- [ ] Plugin packaging removed; the skill names its version and where it is updated from [agent: claude-opus-5.6]
-- [ ] Set-up and update steps in the README and on the website [agent: claude-opus-5.6]
-- [ ] Old plan, decisions, changelog and pointer skills cleared [agent: claude-opus-5.6]
-- [ ] Set-up and update tried by a fresh agent [agent: claude-opus-5.6]
-- [ ] Smoke test: python scripts/check.py [agent: claude-opus-5.6]
+- [x] Plugin packaging removed; the skill names its version and where it is updated from [agent: claude-opus-5.6]
+- [x] Set-up and update steps in the README and on the website [agent: claude-opus-5.6]
+- [x] Old plan, decisions, changelog and pointer skills cleared [agent: claude-opus-5.6]
+- [x] Set-up and update tried by a fresh agent [agent: claude-opus-5.6]
+- [x] Smoke test: python scripts/check.py [agent: claude-opus-5.6]
 
 ## Backlog
 - Measure whether the skill gives better results than a plain agent on finished work, not only on first answers

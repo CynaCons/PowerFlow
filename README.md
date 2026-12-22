@@ -44,7 +44,7 @@ Tell your agent, in your project:
 > Set up PowerFlow from https://github.com/CynaCons/PowerFlow
 
 It copies one folder of text files into your project and adds a line to your `AGENTS.md`, so that
-every later session uses it. Commit both, and it works wherever the project is opened. After that,
+every later session uses it. Commit them, and it works wherever the project is opened. After that,
 just talk.
 
 **To update**, say *"update PowerFlow"*. **To remove it**, delete the folder and the line.
@@ -54,11 +54,12 @@ just talk.
 
 1. Copy [`skills/powerflow`](skills/powerflow) from this repository to `.claude/skills/powerflow` in
    the project for Claude Code, or to `.agents/skills/powerflow` for Codex and other agents that read
-   that folder. `npx skills add CynaCons/PowerFlow` does this step too. To update, replace the whole
-   folder.
+   that folder. Clone outside the project, so that nothing else stays behind. `npx skills add
+   CynaCons/PowerFlow` does this step too. To update, replace the whole folder.
 2. Say in the project's `AGENTS.md` that agents load the `powerflow` skill when they start a piece of
    work, and make sure `CLAUDE.md` leads there if Claude Code is used.
-   [The template](skills/powerflow/templates/AGENTS.md) has the wording.
+   [The template](skills/powerflow/templates/AGENTS.md) has the wording. If there is no `AGENTS.md`
+   yet, that paragraph is enough to start one. Add `knowledge/INDEX.md` from the templates too.
 
 For all your projects on one computer, use `~/.claude/skills/powerflow` instead.
 
