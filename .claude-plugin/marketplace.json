@@ -8,7 +8,7 @@
   "plugins": [
     {
       "name": "powerflow",
-      "description": "From a rough request to proven work: hooks, requirements tables, checks and lessons.",
+      "description": "One skill: work out what the user means, plan in proportion, and build up project knowledge.",
       "category": "productivity",
       "source": "./"
     }

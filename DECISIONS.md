@@ -160,3 +160,14 @@ it. A change to a project skill is installed only after it passes three more
 tries than the current version and breaks nothing. The bar is coarse, so small
 gains are missed. That is the cheaper mistake. Trying costs agent runs and needs
 the user's yes. Reopen when there are enough requests for a finer measure.
+
+## D23 — A way of working, not an engine · 2026-12-22 (owner)
+The owner rejected the engine of 0.4 to 0.7 and asked to start again from the
+core: read the intent, uplift every prompt, plan and check as the context asks,
+work alone or with workers, talk to a rubber duck, build up knowledge per
+domain. It is one skill with high-level guidance and no examples, plus
+templates and three briefs. No hooks: nothing forces an agent to follow it.
+Knowledge entries are context and never rules. Supersedes D11, D12, D13 and
+D16 to D22. D1 and D20 remain options for projects that want requirements
+tables. Reopen the question of hooks if agents keep forgetting the skill or the
+plan.

@@ -1,44 +1,36 @@
 # PowerFlow: product requirements
 
-**One-liner:** Hand a rough request to one coordinator and get back proven
-work, from an engine that learns how you and your project like it.
+One skill that makes a coding agent work the way its user means, and get better
+at it as the project grows.
 
-**Status:** direction change 2026-12-22, D17 (supersedes the one-skill pack of
-D15). Plan: [PLAN.md](PLAN.md). Design: [docs/DESIGN.md](docs/DESIGN.md).
+## Problem
 
-## 1. Problem
-Agents are quick to start and quick to say "done". The user repeats the same
-corrections, checks what was claimed, and loses the thread after each context
-compaction. Methods written down as text help only when the agent remembers
-them.
+People talk roughly and mean more than they say. Agents take the words
+literally, ask at the wrong time or not at all, over-plan small things,
+under-check large ones, and forget what they were told last week.
 
-## 2. Users
-A person who talks, often roughly, and wants results without watching. A
-coordinator agent that understands, plans and often builds. Workers and
-reviewers that get a brief.
+## Users
 
-## 3. Principles
-1. **One conversation.** No command is needed. Everything can be looked up.
-2. **What must hold is a script**, not a sentence.
-3. **Evidence comes from the engine**, never from the agent that did the work.
-4. **Learning is small, slow and reversible**, and can't touch its own judge.
-5. **Light by default.** Small work stays small. Silent where it isn't wanted.
-6. **The user's words are private.**
+Someone who talks to one agent, on a new tool or a large codebase, and wants
+the result rather than the process.
 
-## 4. Shape
-`hooks/` and `engine/` (fixed core, standard-library Python) · `skills/` ·
-`agents/` · `templates/` · `extras/` (test case helpers, CI guards).
-Works with powerplan for the plan, PowerSpawn for workers on other providers,
-PowerBoard or PowerScroll for the board.
+## Principles
 
-## 5. Quality bar
-`scripts/check.py` green on Linux and Windows. Every row in `docs/srs` has a
-passing test. Skill and agent descriptions under 2,600 characters in total.
-`showcase: required`.
+1. The user's vision beats the method, and their latest words beat older ones.
+2. Judgement over rules. High-level guidance, no examples, no triggers.
+3. In proportion: small work stays small.
+4. Knowledge is context and never blocks work.
+5. The method changes only when the user agrees.
 
-## 6. Non-goals
-Conformity to a standard. Protection against a hostile agent. A server.
+## Scope
 
-## 7. Success
-A new session continues where the last one stopped. A correction is needed
-once. Surprise falls as a project ages.
+**In:** one skill, templates, short briefs for a worker, a rubber duck and
+tidying the library. Works with PowerPlan, an Agent Board and PowerSpawn when
+they are there, and without them.
+
+**Out:** hooks, commands, scores, a program of its own, conformity to a
+standard.
+
+## What success looks like
+
+The user corrects less and repeats themselves less.

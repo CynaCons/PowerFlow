@@ -1,8 +1,7 @@
 # PowerFlow — Implementation Plan
 
-**Goal:** Codify the PRD → decisions → SRS → PLAN → agents → verify → release methodology once — as a handbook (METHODOLOGY.md), a template set and a `powerflow-*` skill plugin — so every project runs the same flow without re-specifying it. See [PRD.md](PRD.md).
+**Goal:** One skill that makes a coding agent work the way its user means, and get better as the project grows. See [PRD.md](PRD.md).
 
-**Philosophy:** PLAN.md first and last. Single writer (powerplan). Evidence or it didn't happen. Deterministic where a program can do it. Dogfood: PowerFlow follows PowerFlow from the first commit.
 
 ---
 
@@ -10,8 +9,8 @@
 
 The current iteration is the last heading below that is not marked COMPLETE
 (`powerplan get_current_iteration` / `show_miniplan`). This header never names
-a version, so it cannot go stale. Verify: `python scripts/check.py` (plan lint
-+ index consistency); skills are verified by a dry run in a stamped throwaway repo.
+a version, so it cannot go stale. Verify: `python scripts/check.py` (plan,
+versions, skill and links).
 
 ---
 
@@ -149,12 +148,18 @@ a version, so it cannot go stale. Verify: `python scripts/check.py` (plan lint
 - [x] git diff no longer refreshes the index, SRS-HOOK-013 tested with a touched file [agent: claude-opus-5.6]
 - [x] Smoke test: python scripts/check.py [agent: claude-opus-5.6]
 
+## v0.8 — Started again
+> Owner, 2026-12-22: restart from the core, a way of working instead of an engine.
+
+### v0.8.0 — One skill (current) (ACTIVE)
+**Goal:** The engine is replaced by one skill, its templates and three briefs, and the owner prefers its answers.
+- [x] Skill, templates and briefs written; engine, hooks and commands removed [agent: claude-opus-5.6]
+- [x] README, PRD, DESIGN, AGENTS, D23, knowledge library, checks and CI [agent: claude-opus-5.6]
+- [ ] Rubber duck review
+- [ ] Blind comparison on past prompts, judged by the owner
+- [ ] Website and family pages
+- [ ] Smoke test: python scripts/check.py
+
 ## Backlog
-- A test that only works with local files (not in git) is excused as an old failure when no earlier proof shows it green
-- Proof goes stale on edits to docs only; several asks per request
-- Bidirectional test ↔ requirement map generator for docs/srs/README.md
-- powerflow-audit reports the pack version a project was stamped with
-- Owner names the new project; powerflow-init stamps it (interview, stamp, plan through powerplan, PRD conversation, first commit) (deferred from v0.2.2: owner-dependent; resumes after the v0.3.0 lean rewrite with the one-skill pack) [agent: claude-opus-5]
-- RadEAU retrofit: register docs/audits/RadEAU-2026-09-19.md as a 'PowerFlow retrofit' iteration in RadEAU's PLAN.md via powerplan; decide D<n> there on the XX-NNN ID scheme (keep or migrate) (deferred from v0.2.2: owner-dependent; resumes after the v0.3.0 lean rewrite with the one-skill pack) [agent: claude-opus-5]
-- Run one full iteration in each project using only powerflow-* skills; no hand-edit of either PLAN.md (deferred from v0.2.2: owner-dependent; resumes after the v0.3.0 lean rewrite with the one-skill pack) [agent: claude-opus-5]
-- Smoke test: powerflow-audit reports 0 findings on both projects; their guards are green in CI (deferred from v0.2.2: owner-dependent; resumes after the v0.3.0 lean rewrite with the one-skill pack) [agent: claude-opus-5]
+- Measure whether the skill gives better results than a plain agent on real work
+- Revisit hooks if agents forget the skill or the plan (D23)
