@@ -24,6 +24,7 @@ What it learns
   flow learn "When X, do Y" [--told "their words"] [--paths GLOBS] [--everywhere]
   flow learn --again ID           seen a second time
   flow harden "message" --forbid REGEX --in GLOBS --bad "example" [--lesson ID]
+  flow try FOLDER [--from IDS]    a new version of a skill on past requests: what it costs. --go runs it
   flow gates                      what each check did for the closed requests
   flow lessons | forget ID "why" | soften ID "why" | sleep | merge A B "text" | undo [OP]
 
@@ -33,13 +34,17 @@ Looking
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import os
+import shutil
+import signal
 import sys
 from pathlib import Path
 
 import learning
 import page
 import proof
+import replay
 import request
 import requirements as req
 from core import Project, Refusal, current_session, log, now, write_json
@@ -60,6 +65,9 @@ def do_init(project, session, a):
     checks = project.config["checks"]
     print("Checks: " + (", ".join(f"{k} = {v['run']}" for k, v in checks.items()) if checks else
           "none found. Add the test command to .powerflow/config.json."))
+    if not importlib.util.find_spec("powerplan") and not shutil.which("uvx") and not shutil.which("powerplan-mcp"):
+        print('PowerPlan is not installed, and only it may write the plan: pip install powerplan-mcp. '
+              'Or set "track" to "none" in .powerflow/config.json to work without a plan.')
     if fresh:
         print("Next: fill in .powerflow/PROFILE.md with the direction, commands and conventions that would be costly to miss.")
 
@@ -72,6 +80,7 @@ def do_open(project, session, a):
     if not request.new_words_kept(project, meta):
         print("Their words were not captured, because no hook heard them. Put what they said into Said as exactly as you can.")
     if a.size in "ML":
+        print("Before you build, tell the user in at most five lines what you understood and what you assume. Don't wait for an answer.")
         print(f"Requirements first: rows in {project.config['requirements']}/SRS-<feature>.md with Source {meta['id']}.\n| {' | '.join(req.COLUMNS)} |")
 
 
@@ -171,12 +180,13 @@ def do_review(project, session, a):
 
 def do_close(project, session, a):
     meta = request.need(project, session)
-    if project.config["checks"] != meta["checks"]:
-        print("Note: the checks in config.json changed during this request.")
     meta = request.close(project, session, meta, fewer=a.fewer_tests, there=a.already_there, untried=a.untried)
     print(f"{meta['id']} closed. Surprise {meta['surprise']:.2f}" + (f": {'; '.join(meta['why'])}." if meta["why"] else ", as expected."))
     limit = 0.7 if learning.requests_closed(project) <= 5 else 0.5
     if meta["surprise"] >= limit:
+        waiting = [l for l in learning.lessons(project) if l["strength"] < learning.ACTIVE][:5]
+        for l in waiting:
+            print(f"Seen once before: {l['text']} Same thing again: flow learn --again {l['id']}")
         print('Worth one lesson. What would have made this go as predicted? flow learn "When ..., ..." --paths GLOBS')
     print(f"\nFor the user, in their language and as short as it can be:\n\n{request.card(project, meta)}\n")
     if meta.get("slept"):
@@ -242,6 +252,12 @@ def do_learn(project, session, a):
 def do_harden(project, session, a):
     reflex = learning.harden(project, session, a.message, a.forbid, a.where_in, a.bad, a.lesson)
     print(f"{reflex['id']} is a reflex now. It is checked at the end of every turn that changes {reflex['in']}, and with every proof.")
+    past = len(reflex["past"])
+    if not reflex["looked_at"]:
+        print("How often it would have spoken up before is unknown: no snapshots of past requests are here.")
+        return
+    print(f"In the last {reflex['looked_at']} requests that could be checked it would have spoken up in {past}"
+          + (f" ({', '.join(reflex['past'][:5])}). Were those all mistakes? If not, flow undo and make the pattern narrower." if past else "."))
 
 
 def do_lessons(project, session, a):
@@ -250,6 +266,26 @@ def do_lessons(project, session, a):
     for r in learning.reflexes(project):
         print(f"{r['id']}  reflex   in {r['in']}: {r['message']}")
     print(learning.advice(project))
+
+
+def do_try(project, session, a):
+    for stop in {signal.SIGTERM, getattr(signal, "SIGHUP", signal.SIGTERM)}:
+        if signal.getsignal(stop) != signal.SIG_IGN:  # under nohup it goes on
+            signal.signal(stop, lambda *_: sys.exit(143))  # so the copies are cleaned up when it is stopped
+    result = replay.replay(project, session, Path(a.folder), learned_from=req_ids(a.learned_from), go=a.go)
+    if not a.go:
+        print(f"This starts up to {result['runs']} agent runs with: {project.config['agent']}\nPast requests: {', '.join(result['cases'])}\n"
+              "It uses the user's subscription, so ask them first. Then add --go.")
+        return 0
+    for case, (before, after) in result["scores"].items():
+        print(f"{case}  now {before}, new {after}")
+    print(f"{'Installed' if result['better'] else 'Not installed'}: {result['why']}. {result['runs']} agent runs."
+          + (" flow undo takes it back." if result["better"] else ""))
+    return 0 if result["better"] else 1
+
+
+def req_ids(text: str) -> list[str]:
+    return [t for t in text.replace(",", " ").split() if t]
 
 
 def do_gates(project, session, a):
@@ -333,6 +369,7 @@ def parser() -> argparse.ArgumentParser:
          ("--bad", {"required": True}), ("--lesson", opt))
     verb("lessons", do_lessons)
     verb("gates", do_gates)
+    verb("try", do_try, ("folder", {}), ("--from", {"dest": "learned_from", "default": ""}), ("--go", {"action": "store_true"}))
     verb("forget", do_forget, ("id", {}), ("why", {}))
     verb("soften", do_soften, ("id", {}), ("why", {}))
     verb("sleep", do_sleep)

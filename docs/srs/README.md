@@ -29,4 +29,5 @@ requirement is a new row, and the old one is marked superseded.
 | FLOW | SRS-requests.md | One request from words to closed |
 | PROOF | SRS-proof.md | Proof and requirements tables |
 | LEARN | SRS-learning.md | Lessons, reflexes, sleep |
+| EVO | SRS-evolution.md | Skill changes that prove themselves |
 | VIEW | SRS-trace.md | Looking behind the scenes |

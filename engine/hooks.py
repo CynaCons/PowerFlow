@@ -10,7 +10,7 @@ from pathlib import Path
 import learning
 import proof
 import request
-from core import (Project, Refusal, git, heard, load_session, log, save_session, user_home, write_json)
+from core import (Project, Refusal, git, heard, load_session, log, marks, plan_mark, save_session, user_home, write_json)
 
 FLOW = Path(__file__).resolve().parent / "flow.py"
 START_LIMIT, TURN_LIMIT = 6000, 900
@@ -98,9 +98,11 @@ def turn_start(project: Project, event: dict) -> dict:
     cut_off = state.get("turn", {}).get("running")
     state["roots"] = [*(r for r in state.get("roots", []) if r != str(project.root)), str(project.root)][-5:]
     working = [Project(r) for r, name in state.get("requests", {}).items() if name and r != str(project.root) and Path(r).is_dir()]
-    state["turn"] = {"running": True, "board": False, "marks": {str(p.root): marks(p) for p in (project, *working)}}
+    now_at = {str(p.root): marks(p) for p in (project, *working)}
+    state["turn"] = {"running": True, "board": state.pop("carry_board", False), "marks": dict(now_at)}
+    state["turn"]["marks"].update(state.pop("carry", {}))  # a worker was running: that turn is checked with this one
     save_session(session, state)
-    lines = [request_line(p, meta, state["turn"]["marks"][str(p.root)]["mark"]) + ("" if p is project else f" It is in {p.root}.")
+    lines = [request_line(p, meta, now_at[str(p.root)]["mark"]) + ("" if p is project else f" It is in {p.root}.")
              for p in (project, *working) if (meta := request.current(p, session))]
     parts = ["\n".join(lines) if lines else
              "No request is open. A question needs none. For work, use the flow skill: understand, open, build, prove, close."]
@@ -111,16 +113,6 @@ def turn_start(project: Project, event: dict) -> dict:
         parts.append("The last turn was interrupted before its end check. Look at what it left behind.")
     parts.append(plan_view(project, tasks=3))
     return context("UserPromptSubmit", clip("\n".join(parts), TURN_LIMIT))
-
-
-def marks(project: Project) -> dict:
-    return {"mark": project.fingerprint(), "plan": plan_mark(project),
-            "head": git(project.root, "rev-parse", "HEAD", check=False) if project.is_git else ""}
-
-
-def plan_mark(project: Project) -> str:
-    import hashlib
-    return hashlib.sha256(project.plan.read_bytes()).hexdigest() if project.plan.is_file() else ""
 
 
 def deny(reason: str) -> dict:
@@ -200,9 +192,21 @@ def board(project: Project, event: dict) -> None:
         save_session(event.get("session_id", ""), state)
 
 
+def handback(project: Project, event: dict) -> None:
+    """In auto mode a worker reports through a tool. Its last message may then be only a goodbye, so keep the report."""
+    session = event.get("session_id", "")
+    state, who = load_session(session), event.get("agent_id") or "?"
+    reports = {**state.get("reports", {}), who: str(event.get("tool_input", {}).get("message", ""))[-20000:]}
+    state["reports"] = dict(list(reports.items())[-10:])
+    save_session(session, state)
+
+
 def worker_end(project: Project, event: dict) -> dict | None:
     kind, text = event.get("agent_type") or "", event.get("last_assistant_message") or ""
     session, again = event.get("session_id", ""), event.get("stop_hook_active")
+    report = load_session(session).get("reports", {}).get(event.get("agent_id") or "?", "")
+    if report and report not in text:
+        text = f"{text}\n\n{report}".strip()
     if kind in ("reviewer", "powerflow:reviewer") and "VERDICT" not in text and any(m.get("review_code") for m in request.all_open(project)):
         return None if again else {"decision": "block", "reason": "End with the VERDICT line from your brief."}
     if "VERDICT RV-" in text:
@@ -235,6 +239,7 @@ def turn_end(project: Project, event: dict) -> dict | None:
     turn = state.get("turn")
     if not turn or not turn.get("running"):
         return None
+    busy = any(t.get("status", "running") == "running" and t.get("type", "subagent") == "subagent" for t in event.get("background_tasks") or [])
     say, notes = [], []
     for root, before in turn.get("marks", {}).items():
         here = Project(root)
@@ -243,7 +248,7 @@ def turn_end(project: Project, event: dict) -> dict | None:
         track = here.config["track"] if here.plan.is_file() or here.config["track"] in ("board", "both") else "none"
         need = {"plan": ["plan"], "board": ["board"], "both": ["plan", "board"], "none": [],
                 "either": [] if any(done.values()) else ["plan or board"]}[track]
-        missing = [n for n in need if not done.get(n)] if changed else []
+        missing = [n for n in need if not done.get(n)] if changed and not busy else []
         broken = learning.reflexes_broken(here, touched(here, before["head"])) if changed else []
         if missing:
             where = "" if len(turn["marks"]) == 1 else f" in {here.root.name}"
@@ -261,6 +266,8 @@ def turn_end(project: Project, event: dict) -> dict | None:
     if back:
         return {"decision": "block", "reason": "\n".join(say)}
     turn["running"] = False
+    if busy:
+        state["carry"], state["carry_board"] = turn["marks"], turn["board"]
     save_session(session, state)
     return None
 
@@ -273,7 +280,7 @@ def touched(project: Project, head: str) -> list[str] | None:
 
 
 EVENTS = {"session-start": session_start, "turn-start": turn_start, "guard": guard, "board": board,
-          "worker-end": worker_end, "turn-end": turn_end}
+          "worker-end": worker_end, "handback": handback, "turn-end": turn_end}
 
 
 def main() -> int:

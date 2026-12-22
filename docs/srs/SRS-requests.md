@@ -4,7 +4,7 @@ One request from rough words to a closed result.
 
 | ID | Requirement | Type | Source | Priority | Verification criterion | Method | Status | Evidence |
 |---|---|---|---|---|---|---|---|---|
-| SRS-FLOW-001 | A request shall be opened only with the sections Said, Implied, Assumed, Done when and Working prompt filled in. | functional | INT-5f9d | must | Opening with an empty section is refused and the message names it | Test | agreed | passed: test_srs_flow_001_sections_are_needed |
+| SRS-FLOW-001 | A request shall be opened only with the sections Said, Implied, Assumed, Done when and Working prompt filled in. | functional | INT-5f9d | must | Opening with an empty section is refused and the message names it | Test | superseded by SRS-FLOW-019 | |
 | SRS-FLOW-002 | Opening a request shall record the size, the files expected to change and the chance that the first proof passes. | data | INT-5f9d | must | The stored request holds all three, and opening without files is refused | Test | agreed | passed: test_srs_flow_002_prediction_is_recorded |
 | SRS-FLOW-003 | Opening a request shall add the user's messages since the last request, word for word. | functional | INT-5f9d | must | The request file contains both messages of a two-message request | Test | agreed | passed: test_srs_flow_003_their_words_go_in |
 | SRS-FLOW-004 | The engine shall keep a snapshot of the project at opening without touching the branch or the index. | functional | INT-5f9d | must | The snapshot holds an uncommitted file while `git status` stays the same | Test | agreed | passed: test_srs_flow_004_snapshot_without_side_effects |
@@ -22,6 +22,9 @@ One request from rough words to a closed result.
 | SRS-FLOW-016 | Closing shall be refused while a side finding has no destination. | functional | INT-22878b | must | A finding without a destination blocks closing by its text, one with a destination is on the card | Test | agreed | passed: test_srs_flow_016_findings_need_a_destination |
 | SRS-FLOW-017 | The engine shall write the brief for a worker from the working prompt, the requirement rows, the lessons for its paths and the allowed paths. | functional | INT-22878b | must | The brief contains all four and leaves out a lesson about other paths | Test | agreed | passed: test_srs_flow_017_the_engine_briefs_workers |
 | SRS-FLOW-018 | A request shall include what the user said to the same session in another project. | functional | INT-22878b | must | Words said in project A are in the request that the session opens in project B | Test | agreed | passed: test_srs_flow_018_words_follow_the_session |
+| SRS-FLOW-019 | A small request shall need only Done when and Working prompt, a larger one all five sections. | functional | INT-0d27cc | must | Two sections open a request of size S and are refused at size M with the missing names | Test | agreed | passed: test_srs_flow_019_small_needs_less |
+| SRS-FLOW-021 | Setting up a project shall take over its test command for Vitest, Jest, Playwright, pytest and Node, and any other npm test script a person wrote. | functional | INT-0d27cc | should | Each kind of project gets its command, and the placeholder that npm init writes gives none | Test | agreed | passed: test_srs_flow_021_the_test_command_is_found |
+| SRS-FLOW-020 | Opening a feature shall ask the agent to tell the user what it understood before building. | usability | INT-0d27cc | must | The output of opening size M contains the instruction, that of size S does not | Test | agreed | passed: test_srs_flow_020_say_it_before_building |
 
 ## Analysis
 

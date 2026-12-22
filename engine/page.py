@@ -78,7 +78,7 @@ def curve(project: Project) -> str:
 def one_request(project: Project, meta: dict) -> str:
     text = request.body(project, meta["id"])
     parts = [f"<h4>{t}</h4><pre>{cell(section(text, t))}</pre>" for t in ("Their words", "Assumed", "Done when", "Working prompt") if section(text, t)]
-    parts.insert(0, f"<h4>What you were told</h4><pre>{cell(request.card(project, meta))}</pre>")
+    parts.insert(0, f"<h4>What you were told</h4><pre>{cell(request.card(project, meta).replace('**', ''))}</pre>")
     done = proof.proofs(project, meta["id"])
     if done:
         parts.append("<h4>Proofs</h4>" + table(["Proof", "Result", "Tests passed", "Time"], [
@@ -117,11 +117,11 @@ def build(project: Project, target: Path) -> str:
 <section><h2>Requests</h2>{"".join(one_request(project, m) for m in every_request(project)[:50]) or '<p class="none">Nothing yet.</p>'}</section>
 <section><h2>Surprise</h2><p>How far each result was from the prediction made before the work. It should fall as the engine gets to know the project.</p>{curve(project)}</section>
 <section><h2>Requirements</h2>{table(["ID", "Requirement", "Type", "Source", "Priority", "Verification criterion", "Method", "Status", "Evidence"],
-    [[Raw(f"<code>{r.id}</code>"), r.requirement, r.type, r.source, r.priority, r.criterion, r.method, r.status,
+    [[Raw(f"<code>{r.id}</code>"), r.requirement, r.type, Raw(f"<code>{cell(r.source)}</code>"), r.priority, r.criterion, r.method, r.status,
       Raw(f'<b class="{"ok" if req.verified(r, notes) else "open"}">{cell(req.evidence(r, notes) or "open")}</b>')] for r in live], "wide")}</section>
 <section><h2>What it learned</h2>{table(["Lesson", "Strength", "From", "Text"], [[l["id"], l["strength"], f"{l['kind']}, {', '.join(l['sources'])}", l["text"]] for l in learning.lessons(project)])}
 <h3>Reflexes</h3>{table(["Reflex", "Where", "Message"], [[r["id"], r["in"], r["message"]] for r in learning.reflexes(project)])}
-<h3>Changes to itself</h3>{table(["When", "What", "Undo with"], [[o["at"][:16].replace("T", " "), o["event"] + ": " + ", ".join(str(o[k]) for k in ("lesson", "lessons", "reflex", "skill", "why", "undid") if o.get(k)), f"flow undo {o['op']}" if o.get("op") else ""] for o in ops])}</section>
+<h3>Changes to itself</h3>{table(["When", "What", "Undo with"], [[o["at"][:16].replace("T", " "), o["event"] + ": " + ", ".join(", ".join(o[k]) if isinstance(o[k], list) else str(o[k]) for k in ("lesson", "lessons", "reflex", "skill", "why", "undid") if o.get(k)), f"flow undo {o['op']}" if o.get("op") else ""] for o in ops])}</section>
 <section><h2>What it asks, what it assumes</h2><p>{cell(learning.advice(project))}</p>{table(["Kind of assumption", "Judged by the user", "Overturned"],
     [[k, f"{n:g}", f"{wrong:g}"] for k, (n, wrong) in sorted(learning.tendencies(project).items())])}</section>
 <section><h2>Which checks help</h2>{table(["Check", "Stopped a request", "Code changed after it", "Only a note", "Excused"],

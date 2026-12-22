@@ -7,8 +7,19 @@ def meta(repo, request):
     return json.loads(repo.read(f".powerflow/local/requests/{request}.json"))
 
 
-def test_srs_flow_001_sections_are_needed(repo):
-    out = repo.flow("open", "x", "--size", "S", "--files", "a", stdin=REQUEST.replace("CSV only.", ""), ok=False)
+def test_srs_flow_019_small_needs_less(repo):
+    short = "## Done when\n- A file is written.\n## Working prompt\nWrite it.\n"
+    assert "Said, Implied, Assumed." in repo.flow("open", "x", "--size", "M", "--files", "a", stdin=short, ok=False)
+    out = repo.flow("open", "x", "--size", "S", "--files", "a", stdin=short)
+    assert "is open" in out and "what you understood" not in out
+
+
+def test_srs_flow_020_say_it_before_building(repo):
+    assert "tell the user in at most five lines" in repo.flow("open", "x", "--size", "M", "--files", "a", stdin=REQUEST)
+
+
+def test_sections_are_needed(repo):
+    out = repo.flow("open", "x", "--size", "M", "--files", "a", stdin=REQUEST.replace("CSV only.", ""), ok=False)
     assert "Assumed" in out and "Implied" not in out.split("Send it")[0]
 
 
@@ -224,3 +235,18 @@ def test_srs_flow_018_words_follow_the_session(repo, second):
     request = second.open()
     assert "bigger in the other project" in second.read(f".powerflow/local/requests/{request}.md")
     second.flow("correct", "make the export button bigger")
+
+
+def test_srs_flow_021_the_test_command_is_found(tmp_path):
+    from core import guess_checks
+    def found(**package):
+        (tmp_path / "package.json").write_text(json.dumps(package))
+        return guess_checks(tmp_path).get("test", {}).get("run", "")
+    assert "vitest" in found(devDependencies={"vitest": "1"})
+    assert "jest" in found(devDependencies={"jest": "1"})
+    assert "playwright" in found(devDependencies={"@playwright/test": "1"})
+    assert "--test-reporter" in found(scripts={"test": "node --test"})
+    assert found(scripts={"test": "make check"}) == "npm test"
+    assert found(scripts={"test": 'echo "Error: no test specified" && exit 1'}) == ""
+    (tmp_path / "pytest.ini").write_text("")
+    assert "pytest" in found()

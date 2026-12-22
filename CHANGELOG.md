@@ -3,6 +3,25 @@
 Release notes are the closed iterations of [PLAN.md](PLAN.md). The version is
 `.claude-plugin/plugin.json`; `package.json` and this file's top section match.
 
+## 0.7.0 — 2026-12-22
+
+**Skill changes prove themselves.**
+
+- `flow try` runs a changed project skill and the current one on past requests
+  and installs the change only if it does clearly better and breaks nothing.
+- A new reflex says in how many past requests it would have spoken up.
+- `/powerflow:scout` turns news from providers and papers into a few sourced
+  proposals. Its first round led to three changes in this release:
+  - a worker's report is also read from the hand-back tool,
+  - the plan check waits while a worker is running,
+  - what you say about the code is checked before a request is built on it.
+- **Small fixes need less**: two sections instead of five.
+- Before a feature is built, you hear in five lines what was understood.
+- Tests that already failed on the last commit no longer block a request.
+- Setting broken work aside does not excuse the tests it broke.
+- Checks for Jest and `npm test` are found by themselves.
+- New website and README. PowerFlow is now one of the Power tools.
+
 ## 0.6.0 — 2026-12-22
 
 **It learns what to ask you.**

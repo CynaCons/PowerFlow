@@ -42,6 +42,21 @@ Run `flow lessons`, `flow gates` and `flow sleep`. Then at most four changes:
 - **Checks that never change code**: tell the user, don't switch them off. The
   engine can't edit its own judge (D18).
 
+## A better version of a project skill
+
+Two or more requests went wrong in the same way, although a skill covers it:
+change the skill, and let past requests decide.
+
+1. Copy the skill to a folder outside the project and make at most four edits.
+2. `flow try FOLDER --from INT-a,INT-b` says how many agent runs it takes.
+   Name the requests you learned from: they are left out of the test. Ask the
+   user before you spend that.
+3. `flow try FOLDER --from … --go` runs old and new version on at least five
+   past requests, on the code from before them. It installs the new one only if
+   it passes three more tries and breaks nothing. A failed version is
+   remembered. It takes long: run it in the background. Started again after an
+   interruption, it goes on where it stopped.
+
 ## Undo
 
 `flow undo` takes back the last change, `flow undo OP-…` a certain one.
