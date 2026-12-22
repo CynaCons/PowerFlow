@@ -15,6 +15,8 @@ Release notes are the closed iterations of [PLAN.md](PLAN.md). The version is
   with a rubber duck.
 - It assesses its own work against what you asked for.
 - What it learns goes into `knowledge/`, one file per domain.
+- It was compared blind with a plain agent before the release, lost, and was
+  revised. The numbers are in [docs/DESIGN.md](docs/DESIGN.md#what-isnt-known).
 
 **Coming from 0.7:** you can delete `.powerflow/` from your projects. The
 commands `/powerflow:trace`, `/powerflow:improve` and `/powerflow:scout`, and

@@ -53,7 +53,7 @@ Other agents can use it too: point them at [SKILL.md](skills/powerflow/SKILL.md)
 
 | Path | What |
 |---|---|
-| [`skills/powerflow/SKILL.md`](skills/powerflow/SKILL.md) | The whole method, about a hundred lines |
+| [`skills/powerflow/SKILL.md`](skills/powerflow/SKILL.md) | The whole method, on about three pages |
 | [`briefs/`](skills/powerflow/briefs) | For a worker, for the rubber duck, and for tidying the library |
 | [`templates/`](skills/powerflow/templates) | `AGENTS.md`, `PRD.md`, `PLAN.md`, a plan per feature, and the library's index |
 
@@ -63,7 +63,8 @@ The plugin also registers [PowerPlan](https://github.com/CynaCons/powerplan) for
 ## Limits
 
 - It is guidance. Nothing forces an agent to follow it.
-- That it gives better results than a plain agent has not been measured.
+- It has not been shown to beat a plain agent. In a small blind test on first answers it won three of
+  five new requests, mostly by a little. [The numbers](docs/DESIGN.md#what-isnt-known)
 
 ## Part of the Power tools
 
@@ -72,7 +73,7 @@ own; together they cover the request, plan, work, talk, review and agreement.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/CynaCons/PowerFlow/main/site/family/power-tools-dark.svg">
-  <img alt="How the Power tools fit: PowerFlow turns your words into a prompt, a plan, requirements and proof, and drives the others. PowerPlan holds the plan, the Agent Board shows the work, PowerSpawn starts the agents. PowerScroll, PowerChannel, PowerRoadmap, PowerConsensus and PowerGit stand beside them." src="https://raw.githubusercontent.com/CynaCons/PowerFlow/main/site/family/power-tools-light.svg" width="100%">
+  <img alt="How the Power tools fit: PowerFlow works out what you mean and guides the work from your words to the answer. PowerPlan holds the plan, the Agent Board shows the work, PowerSpawn starts the agents. PowerScroll, PowerChannel, PowerRoadmap, PowerConsensus and PowerGit stand beside them." src="https://raw.githubusercontent.com/CynaCons/PowerFlow/main/site/family/power-tools-light.svg" width="100%">
 </picture>
 
 | Tool | What it is | With PowerFlow |

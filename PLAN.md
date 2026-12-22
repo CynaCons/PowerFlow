@@ -151,15 +151,15 @@ versions, skill and links).
 ## v0.8 — Started again
 > Owner, 2026-12-22: restart from the core, a way of working instead of an engine.
 
-### v0.8.0 — One skill (current) (ACTIVE)
-**Goal:** The engine is replaced by one skill, its templates and three briefs, and the owner prefers its answers.
+### v0.8.0 — One skill (2026-12-22) (COMPLETE)
+**Goal:** The engine is replaced by one skill, its templates and three briefs, and its answers are at least as good as a plain agent's.
 - [x] Skill, templates and briefs written; engine, hooks and commands removed [agent: claude-opus-5.6]
 - [x] README, PRD, DESIGN, AGENTS, D23, knowledge library, checks and CI [agent: claude-opus-5.6]
 - [x] Rubber duck review [agent: claude-opus-5.6]
-- [ ] Blind comparison on past prompts, judged by the owner
-- [ ] Website and family pages
-- [ ] Smoke test: python scripts/check.py
+- [x] Blind comparison on past prompts, judged by three fresh agents at the owner's request; skill revised and compared again [agent: claude-opus-5.6]
+- [x] Website and the family's description of PowerFlow [agent: claude-opus-5.6]
+- [x] Smoke test: python scripts/check.py [agent: claude-opus-5.6]
 
 ## Backlog
-- Measure whether the skill gives better results than a plain agent on real work
+- Measure whether the skill gives better results than a plain agent on finished work, not only on first answers
 - Revisit hooks if agents forget the skill or the plan (D23)

@@ -10,3 +10,6 @@ What PowerFlow should feel like, and what was tried and rejected.
   DECISIONS.md, D23.
 - **Knowledge must not turn into rules.** One-off remarks written down as rules
   block later work. Source: DECISIONS.md, D23.
+- **The skill's own weak spots, once.** Its first version made agents wait for
+  approvals and explain at length. Watch for both when it is edited. Source:
+  docs/DESIGN.md, "What isn't known".

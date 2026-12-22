@@ -45,6 +45,23 @@ that were rewritten all the time ended up worse than no memory.
 
 ## What isn't known
 
-Whether this gives better results than a plain agent has not been measured.
+Whether this gives better results than a plain agent is open. Before the
+release, the same model answered past requests of the owner with and without the
+skill, and three fresh agents picked the better first answer without knowing
+which was which.
+
+| Round | Requests | Skill preferred | Plain preferred | No difference |
+|---|---|---|---|---|
+| First version | 10 | 3 | 5 | 2 |
+| Revised, requests it had not seen | 5 | 3 | 2 | 0 |
+| Revised, four that it had lost | 4 | 4 | 0 | 0 |
+
+The first version asked for approvals nobody wanted, talked its way past
+options the user had named, and described what it should have shown. The last
+row only says that those faults are gone, because the skill was changed with
+them in view. Five fresh requests are too few to claim an advantage, most
+differences were slight, and only first answers were compared: not finished
+work, and not what the library adds over time.
+
 There are no hooks, so nothing forces an agent to load the skill or keep a plan
 current. A line in `AGENTS.md` asks for it.
