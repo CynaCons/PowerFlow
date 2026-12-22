@@ -87,6 +87,18 @@ reports it and never removes one by itself.
 **Your style goes everywhere.** A rule you state can be kept for all your
 projects.
 
+**A skill change has to prove itself.** Closed requests are kept with the code
+from before them and the tests that failed there. That makes each one an exam
+question. `flow try` lets an agent sit it with the current skill and with the
+changed one, three times each, on at least five requests. The change is
+installed if it passes three more tries and breaks nothing that worked. The
+agent sees a copy without history, so it can't look up the solution. It costs
+up to 48 agent runs, so it asks first.
+
+**It looks outside.** `/powerflow:scout` reads what providers and papers found
+since last time and writes at most five proposals with sources into
+`.powerflow/scout.md`. It proposes, you or a test decide.
+
 ## What is borrowed from where
 
 | From | What it became | How solid |
@@ -96,6 +108,7 @@ projects.
 | Anthropic, [harness design](https://www.anthropic.com/research/harness-design-long-running-apps) | separate reviewer, done agreed before code | their practice |
 | OpenAI, [harness engineering](https://openai.com/index/harness-engineering/) | short profile, refusals that teach | their practice |
 | Predictive coding | prediction before the work, comparison after | an analogy, my bet |
+| SkillOpt ([2605.23904](https://arxiv.org/abs/2605.23904)) | bounded edits, a trial before a skill change, remembered rejections | measured by the authors, not here |
 | Synaptic homeostasis in sleep ([review](https://pmc.ncbi.nlm.nih.gov/articles/PMC3921176/)) | weaken everything a little, keep what is used | a hypothesis in biology, my bet here |
 | Habits and reflexes | lesson to reflex | my bet |
 | Efference copy: the brain predicts what it will sense after its own action | assumptions are predictions of your reaction, corrections are the error | an analogy, my bet |
@@ -111,6 +124,7 @@ collects what is needed to tune them.
 .powerflow/lessons/       one file per lesson          written by the engine
 .powerflow/reflexes/      one file per reflex          written by the engine
 .powerflow/history/       numbers per closed request   written by the engine
+.powerflow/scout.md       proposals with sources and what became of them
 .powerflow/local/         your words, requests, proofs. Never committed
 docs/srs/SRS-*.md         requirements tables
 ~/.powerflow/STYLE.md     your style, for every project. Yours to edit, `--everywhere` adds to it

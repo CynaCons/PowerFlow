@@ -209,3 +209,22 @@ def test_srs_hook_015_what_workers_find(repo):
               last_assistant_message="Done.\n\nEvidence:\npytest: exit 0\n\n**Found:**\n- the menu flickers\n- a typo in the title\n")
     out = repo.flow("found")
     assert "the menu flickers" in out and "a typo in the title" in out
+
+
+def test_srs_hook_016_a_verdict_in_the_handback(repo):
+    import re
+    repo.open(size="L")
+    line = re.search(r"VERDICT RV-\w+ PASS", repo.flow("brief")).group(0)
+    repo.hook("handback", agent_id="a1", tool_input={"message": f"All good.\n{line}"})
+    assert repo.hook("worker-end", agent_id="a1", agent_type="powerflow:reviewer", last_assistant_message="Handed back.") is None
+    assert repo.ledger("reviewed")[-1]["verdict"] == "PASS"
+
+
+def test_srs_hook_017_the_plan_waits_for_workers(repo):
+    repo.said("start")
+    repo.write("app.py", "x = 9\n")
+    running = [{"id": "b1", "type": "subagent", "status": "running"}]
+    assert repo.hook("turn-end", background_tasks=running) is None
+    repo.said("next")
+    repo.write("app.py", "x = 10\n")
+    assert repo.hook("turn-end", background_tasks=[])["decision"] == "block"

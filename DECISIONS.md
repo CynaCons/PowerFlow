@@ -152,3 +152,11 @@ Each assumption now carries a kind, and only corrections by the user count as
 errors. Requests the user never reacted to don't count, because silence is not
 agreement. Reopen if after twenty requests the advice has not changed what is
 asked.
+
+## D22 — A skill change is tried on past requests · 2026-12-22
+Self-written skills often make agents worse, and nobody notices. Past requests
+hold their own exam: the prompt, the code from before, and tests that failed on
+it. A change to a project skill is installed only after it passes three more
+tries than the current version and breaks nothing. The bar is coarse, so small
+gains are missed. That is the cheaper mistake. Trying costs agent runs and needs
+the user's yes. Reopen when there are enough requests for a finer measure.

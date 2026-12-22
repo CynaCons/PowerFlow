@@ -1,0 +1,155 @@
+"""Try a new skill version on past requests before anyone relies on it.
+
+Every closed request with tests that failed on the old code is an exam
+question: start from the old code, give the agent the working prompt, then run
+the tests that were written for it. The current skill and the candidate sit the
+same exam. Costs real agent runs, so it only starts when asked to.
+"""
+from __future__ import annotations
+
+import difflib
+import contextlib
+import hashlib
+import os
+import re
+import shutil
+import subprocess
+import time
+from pathlib import Path
+
+import learning
+import proof
+import request
+from core import Project, Refusal, git, log, now, read_json, write_json
+
+TRIALS = 3
+CASES = 5
+EDITS = 4
+GAIN = 3
+SIZE = 8000
+
+
+def cases(project: Project, without: list[str]) -> list[dict]:
+    found = [read_json(p, {}) for p in request.folder(project).glob("INT-*.json")]
+    return sorted((m for m in found if m.get("exam") and m["id"] not in without), key=lambda m: m["closed"], reverse=True)
+
+
+def load_candidate(project: Project, folder: Path) -> dict:
+    main = folder / "SKILL.md"
+    if not main.is_file():
+        raise Refusal(f"{folder} has no SKILL.md.")
+    text = main.read_text(encoding="utf-8")
+    head = re.match(r"---\n(.*?)\n---\n", text, flags=re.S)
+    name = re.search(r"^name:\s*([a-z0-9-]+)\s*$", head.group(1), flags=re.M) if head else None
+    if not name or "description:" not in head.group(1):
+        raise Refusal("SKILL.md needs a front matter with a kebab-case name and a description.")
+    files = {p.relative_to(folder).as_posix(): p.read_text(encoding="utf-8") for p in folder.rglob("*") if p.is_file()}
+    if sum(map(len, files.values())) > SIZE:
+        raise Refusal(f"A learned skill stays under {SIZE} characters. Focused skills work better than bundles.")
+    old = project.root / ".claude" / "skills" / name.group(1) / "SKILL.md"
+    if old.is_file():
+        blocks = difflib.SequenceMatcher(None, old.read_text(encoding="utf-8").splitlines(), text.splitlines()).get_opcodes()
+        edits = sum(tag != "equal" for tag, *_ in blocks)
+        if edits > EDITS:
+            raise Refusal(f"{edits} separate edits. At most {EDITS} at a time, so it stays clear which one helped.")
+    mark = hashlib.sha256(repr(sorted(files.items())).encode()).hexdigest()[:16]
+    if mark in {r["mark"] for r in rejected(project)}:
+        raise Refusal("This exact version already failed. Change it before trying again.")
+    return {"name": name.group(1), "files": files, "mark": mark}
+
+
+def rejected(project: Project) -> list[dict]:
+    return read_json(project.home / "rejected.json", [])
+
+
+def sit(project: Project, case: dict, skill: dict | None) -> bool:
+    """One agent, one past request, one try: do the tests written for it pass?"""
+    prompt = request.section(request.body(project, case["id"]), "Working prompt")
+    with proof.copy_at(project, case["base"]) as where:
+        if skill:
+            target = where / ".claude" / "skills" / skill["name"]
+            shutil.rmtree(target, ignore_errors=True)
+            for name, text in skill["files"].items():
+                (target / name).parent.mkdir(parents=True, exist_ok=True)
+                (target / name).write_text(text, encoding="utf-8", newline="\n")
+        env = {**os.environ, "POWERFLOW_OFF": "1"}
+        with without_history(where):
+            try:
+                subprocess.run(project.config["agent"], shell=True, cwd=where, input=prompt, env=env, text=True,
+                               encoding="utf-8", capture_output=True, timeout=project.config["timeout"])
+            except subprocess.TimeoutExpired:
+                return False
+        tests = [f for f in git(project.root, "diff", "--name-only", "--no-renames", "--diff-filter=d",
+                                case["base"], case["end"]).splitlines() if project.is_test(f)]
+        git(where, "checkout", case["end"], "--", *tests)
+        these = [t for t in tests if proof.runnable(project, t)]
+        results = [proof.run(project, n, c, where, these) for n, c in project.config["checks"].items()
+                   if c.get("counterfactual", True)]
+        return bool(results) and all(r["exit"] == 0 for r in results)
+
+
+@contextlib.contextmanager
+def without_history(where: Path):
+    """The copy belongs to the real repository, whose history holds the solution. Give the agent a fresh one."""
+    link, aside = where / ".git", where.parent / "git-link"
+    link.rename(aside)
+    who = ("-c", "user.name=PowerFlow", "-c", "user.email=powerflow@localhost", "-c", f"core.hooksPath={os.devnull}")
+    git(where, "init", "-q")
+    git(where, "add", "-A")
+    git(where, *who, "commit", "-q", "--allow-empty", "-m", "start")
+    try:
+        yield
+    finally:
+        def writable(retry, path, _):  # git keeps its objects read-only, and Windows then refuses to delete them
+            os.chmod(path, 0o700)
+            retry(path)
+        shutil.rmtree(link, onerror=writable)
+        aside.rename(link)
+
+
+def judge(scores: dict[str, tuple[int, int]], trials: int = TRIALS) -> tuple[bool, str]:
+    """Better by a clear margin, and nothing that worked before breaks."""
+    gain = sum(new - old for old, new in scores.values())
+    broke = [c for c, (old, new) in scores.items() if old >= trials * 2 / 3 and new <= trials / 3]
+    if broke:
+        return False, f"it breaks {', '.join(broke)}, which worked before"
+    if gain < GAIN:
+        return False, f"{gain:+d} passes over {len(scores) * trials} tries, and it needs +{GAIN} to be more than luck"
+    return True, f"{gain:+d} passes over {len(scores) * trials} tries, nothing broke"
+
+
+def replay(project: Project, session: str, folder: Path, *, learned_from: list[str], go: bool) -> dict:
+    candidate = load_candidate(project, folder)
+    exam = cases(project, learned_from)[:8]
+    if len(exam) < CASES:
+        raise Refusal(f"Only {len(exam)} past requests can serve as a test, and it takes {CASES}. "
+                      "Until then keep it as a lesson: flow learn.")
+    runs = len(exam) * TRIALS * 2
+    if not go:
+        return {"runs": runs, "cases": [c["id"] for c in exam]}
+    current = project.root / ".claude" / "skills" / candidate["name"]
+    old = {"name": candidate["name"], "files": {p.relative_to(current).as_posix(): p.read_text(encoding="utf-8")
+           for p in current.rglob("*") if p.is_file()}} if current.is_dir() else None
+    began, done = time.monotonic(), 0
+    tally = {case["id"]: [0, 0] for case in exam}
+    for turn in range(1, TRIALS + 1):
+        for case in exam:
+            for arm, skill in enumerate((old, candidate)):
+                tally[case["id"]][arm] += sit(project, case, skill)
+                done += 1
+        if turn >= 2 and sum(new - before for before, new in tally.values()) < 1:
+            break  # not ahead after two rounds: the third would cost more than it could tell
+    scores = {k: tuple(v) for k, v in tally.items()}
+    better, why = judge(scores)
+    log(project, "replayed", session, skill=candidate["name"], better=better, why=why, scores=scores, runs=done,
+        seconds=round(time.monotonic() - began))
+    if better:
+        with learning.change(project, session, "evolved", skill=candidate["name"], why=why) as edit:
+            for name in set(old["files"] if old else ()) - set(candidate["files"]):
+                edit(current / name, None)
+            for name, text in candidate["files"].items():
+                edit(current / name, text)
+    else:
+        write_json(project.home / "rejected.json", [*rejected(project), {
+            "at": now(), "skill": candidate["name"], "mark": candidate["mark"], "why": why}])
+    return {"runs": done, "better": better, "why": why, "scores": scores}

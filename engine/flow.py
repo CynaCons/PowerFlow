@@ -24,6 +24,7 @@ What it learns
   flow learn "When X, do Y" [--told "their words"] [--paths GLOBS] [--everywhere]
   flow learn --again ID           seen a second time
   flow harden "message" --forbid REGEX --in GLOBS --bad "example" [--lesson ID]
+  flow try FOLDER [--from IDS]    a new version of a skill on past requests: what it costs. --go runs it
   flow gates                      what each check did for the closed requests
   flow lessons | forget ID "why" | soften ID "why" | sleep | merge A B "text" | undo [OP]
 
@@ -40,6 +41,7 @@ from pathlib import Path
 import learning
 import page
 import proof
+import replay
 import request
 import requirements as req
 from core import Project, Refusal, current_session, log, now, write_json
@@ -242,6 +244,9 @@ def do_learn(project, session, a):
 def do_harden(project, session, a):
     reflex = learning.harden(project, session, a.message, a.forbid, a.where_in, a.bad, a.lesson)
     print(f"{reflex['id']} is a reflex now. It is checked at the end of every turn that changes {reflex['in']}, and with every proof.")
+    past = len(reflex["past"])
+    print(f"In the last {min(20, learning.requests_closed(project))} requests it would have spoken up in {past}"
+          + (f" ({', '.join(reflex['past'][:5])}). Were those all mistakes? If not, flow undo and make the pattern narrower." if past else "."))
 
 
 def do_lessons(project, session, a):
@@ -250,6 +255,23 @@ def do_lessons(project, session, a):
     for r in learning.reflexes(project):
         print(f"{r['id']}  reflex   in {r['in']}: {r['message']}")
     print(learning.advice(project))
+
+
+def do_try(project, session, a):
+    result = replay.replay(project, session, Path(a.folder), learned_from=req_ids(a.learned_from), go=a.go)
+    if not a.go:
+        print(f"This starts up to {result['runs']} agent runs with: {project.config['agent']}\nPast requests: {', '.join(result['cases'])}\n"
+              "It uses the user's subscription, so ask them first. Then add --go.")
+        return 0
+    for case, (before, after) in result["scores"].items():
+        print(f"{case}  now {before}, new {after}")
+    print(f"{'Installed' if result['better'] else 'Not installed'}: {result['why']}. {result['runs']} agent runs."
+          + (" flow undo takes it back." if result["better"] else ""))
+    return 0 if result["better"] else 1
+
+
+def req_ids(text: str) -> list[str]:
+    return [t for t in text.replace(",", " ").split() if t]
 
 
 def do_gates(project, session, a):
@@ -333,6 +355,7 @@ def parser() -> argparse.ArgumentParser:
          ("--bad", {"required": True}), ("--lesson", opt))
     verb("lessons", do_lessons)
     verb("gates", do_gates)
+    verb("try", do_try, ("folder", {}), ("--from", {"dest": "learned_from", "default": ""}), ("--go", {"action": "store_true"}))
     verb("forget", do_forget, ("id", {}), ("why", {}))
     verb("soften", do_soften, ("id", {}), ("why", {}))
     verb("sleep", do_sleep)

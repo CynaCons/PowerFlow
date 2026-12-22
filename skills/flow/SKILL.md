@@ -20,7 +20,8 @@ $ARGUMENTS
 
 Read the message twice. People who dictate repeat what matters and leave out
 what they think is obvious. Look at the code, the plan and the lessons before
-asking. Then settle three lists: what they **said**, what they **expect**
+asking. When they say something about the code, check that it is so: a request
+built on a wrong fact is wrong, and they want to hear it first. Then settle three lists: what they **said**, what they **expect**
 without saying it, what you will **assume**.
 
 The session start says what you were often wrong about: ask about that. Otherwise

@@ -227,6 +227,8 @@ If the brief is wrong or you need another file, stop and say so.
 Done when these pass:
 {checks}
 
+The engine runs these again after you, so report a failing one as it is.
+
 End your report with three parts:
 Evidence: each command, its exit code and the test counts. Say what you did not run.
 Open: what is missing or could not be tried for real.
