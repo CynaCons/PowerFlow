@@ -185,3 +185,27 @@ def test_other_reviewers_are_left_alone(repo):
     end = lambda kind: repo.hook("worker-end", agent_type=kind, last_assistant_message="Looks fine.")
     assert end("other-plugin:code-reviewer") is None
     assert end("powerflow:reviewer")["decision"] == "block"
+
+
+def test_srs_hook_014_other_projects_are_checked_too(repo, second):
+    repo.said("start")
+    second.open()
+    assert "second" in repo.said("go on")
+    second.write("app.py", "x = 7\n")
+    assert "in second" in repo.hook("turn-end")["reason"]
+    assert repo.hook("turn-end", stop_hook_active=True) is None
+
+
+def test_srs_hook_010_commits_in_another_project(repo, second):
+    repo.said("the secret project of my employer needs a better export button by friday")
+    second.write("app.py", "# the secret project of my employer needs a better export\n")
+    assert denied(repo.hook("guard", tool_input={"command": f"cd {second.root.as_posix()} && git commit -am x"}))
+    assert repo.hook("guard", tool_input={"command": "git commit -am x"}) is None
+
+
+def test_srs_hook_015_what_workers_find(repo):
+    repo.open()
+    repo.hook("worker-end", agent_type="powerflow:builder",
+              last_assistant_message="Done.\n\nEvidence:\npytest: exit 0\n\n**Found:**\n- the menu flickers\n- a typo in the title\n")
+    out = repo.flow("found")
+    assert "the menu flickers" in out and "a typo in the title" in out

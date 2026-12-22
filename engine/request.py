@@ -6,7 +6,7 @@ import re
 import learning
 import proof
 import requirements as req
-from core import (Project, Refusal, ledger, load_session, log, matches, new_id, now, read_json, save_session,
+from core import (Project, Refusal, heard, ledger, load_session, log, matches, new_id, now, read_json, save_session,
                   write, write_json)
 
 SIZES = {"S": "small", "M": "a feature", "L": "large or risky"}
@@ -87,15 +87,8 @@ def check_body(text: str) -> None:
 
 def new_words(project: Project, session: str) -> list[str]:
     """What the user said in this session since the last request was opened."""
-    out = []
-    for row in ledger(project):
-        if row["session"] != session:
-            continue
-        if row["event"] == "opened":
-            out = []
-        elif row["event"] == "said":
-            out.append(row["words"])
-    return out
+    since = max((r["at"] for r in heard(project, session, "opened") if r["session"] == session), default="")
+    return [r["words"] for r in heard(project, session) if r["session"] == session and r["at"] > since]
 
 
 def open_request(project: Project, session: str, title: str, text: str, *, size: str, files: str, p: float,
@@ -124,17 +117,120 @@ def open_request(project: Project, session: str, title: str, text: str, *, size:
     return meta
 
 
+def new_words_kept(project: Project, meta: dict) -> bool:
+    return "(not captured)" not in body(project, meta["id"]).split("## Their words")[-1]
+
+
 def amend(project: Project, session: str, meta: dict, text: str) -> None:
     """New words changed the task. The prediction stays: it was made before the work."""
     check_body(text)
     old = body(project, meta["id"])
     their = old[old.index("## Their words"):]
-    more = [r["words"] for r in ledger(project) if r["event"] == "said" and r["session"] == session and r["at"] > meta.get("heard", meta["opened"])]
+    more = [r["words"] for r in heard(project, session) if r["session"] == session and r["at"] > meta.get("heard", meta["opened"])]
     extra = "".join(f"\n> {w}\n" for w in (m.replace("\n", "\n> ") for m in more))
     write(folder(project) / f"{meta['id']}.md", f"# {meta['id']}: {meta['title']}\n\n{text.strip()}\n\n{their.rstrip()}\n{extra}")
     meta["heard"] = now()
     save(project, meta)
     log(project, "amended", session, request=meta["id"])
+
+
+def done_lines(project: Project, meta: dict) -> list[str]:
+    """What the user will have at the end, one line each. Agreed before the work, looked at after it."""
+    text = section(body(project, meta["id"]), "Done when")
+    lines = [re.sub(r"^\s*([-*]|\d+[.)])\s+", "", l).strip() for l in re.split(r"\n(?=\s*(?:[-*]|\d+[.)])\s)", text)]
+    return [" ".join(l.split()) for l in lines if l]
+
+
+def seen(project: Project, session: str, meta: dict, number: int, note: str, still_open: str) -> str:
+    lines = done_lines(project, meta)
+    if not 1 <= number <= len(lines):
+        raise Refusal("Which line?\n" + "\n".join(f"{i}. {l}" for i, l in enumerate(lines, 1)))
+    if len((note or still_open).split()) < 4:
+        raise Refusal("Say what you did and what you saw, or with --open why nobody could look yet. A few words more, please.")
+    meta.setdefault("seen", {})[lines[number - 1]] = {"note": note or still_open, "open": not note, "of": project.product(), "at": now()}
+    save(project, meta)
+    log(project, "looked", session, request=meta["id"], line=number, open=not note)
+    return lines[number - 1]
+
+
+def found(project: Project, session: str, meta: dict, text: str, then: str = "") -> list[dict]:
+    """Something noticed on the way that is not part of the request. It must end up somewhere."""
+    items = meta.setdefault("found", [])
+    if text.isdigit():
+        if not (then and 1 <= int(text) <= len(items)):
+            raise Refusal('flow found NUMBER --then "where it went, or why not"')
+        items[int(text) - 1]["then"] = then
+    elif text:
+        items.append({"text": " ".join(text.split()), "then": then})
+        log(project, "found", session, request=meta["id"], number=len(items))
+    save(project, meta)
+    return items
+
+
+def card(project: Project, meta: dict) -> str:
+    """What the user should hear about a request, without having to look for it."""
+    text, looks = body(project, meta["id"]), meta.get("seen", {})
+    out = [f"**{meta['title']}** ({meta['id']}, {'closed' if meta['state'] == 'closed' else meta['state']})", ""]
+    for line in done_lines(project, meta):
+        look = looks.get(line)
+        if not look:
+            out.append(f"- {line} (not looked at one by one)")
+        else:
+            out.append(f"- {'STILL OPEN: ' if look['open'] else ''}{line} {'Why' if look['open'] else 'Seen'}: {look['note']}")
+    assumed = [l for l in section(text, "Assumed").splitlines() if l.strip()]
+    out += ["", "Assumed. Say so if one is wrong:", *assumed]
+    done = [p for p in proof.proofs(project, meta["id"]) if p["complete"]]
+    rows = [r for r in req.rows(project) if r.live and r.source and meta["id"] in r.source]
+    req.link(rows, proof.tests_of(done[-1] if done else {}))
+    good = sum(req.verified(r, proof.notes(project)) for r in rows)
+    facts = [f"{proof.count(done[-1])} tests pass" if done and done[-1]["ok"] else "not proven"]
+    if rows:
+        facts.append(f"{good} of {len(rows)} requirements verified")
+    if meta["reviews"]:
+        last = meta["reviews"][-1]
+        facts.append(f"review: {last['verdict']} by {last['by']}{'' if last['witnessed'] else ', entered by hand'}")
+    out += ["", f"Proof: {', '.join(facts)}."]
+    out += [f"Exception, {kind}: {why}." for kind, why in meta.get("reasons", {}).items()]
+    if meta.get("found"):
+        out += ["", "Found on the way:", *(f"- {f['text']} → {f['then'] or 'no destination yet'}" for f in meta["found"])]
+    learned = [l["text"] for l in learning.lessons(project) if meta["id"] in l["sources"]]
+    if learned:
+        out += ["", "Learned:", *(f"- {l}" for l in learned)]
+    return "\n".join(out)
+
+
+def worker_brief(project: Project, meta: dict, paths: str, part: str, rows: str) -> str:
+    """Everything one worker needs. It knows nothing else."""
+    text = body(project, meta["id"])
+    mine = [r for r in req.rows(project) if r.live and r.source and meta["id"] in r.source]
+    if rows:
+        wanted = req.ids_in(project, rows)
+        mine = [r for r in mine if r.id in wanted]
+    globs = [g.strip() for g in (paths or ",".join(meta["files"])).split(",") if g.strip()]
+    near = [l for l in learning.in_use(project) if not l["paths"] or any(
+        matches(a.rstrip("*").rstrip("/") or a, [b]) or matches(b.rstrip("*").rstrip("/") or b, [a]) for a in globs for b in l["paths"].split(","))]
+    lines = [f"You build one part of {meta['id']}: {meta['title']}."]
+    if part:
+        lines.append(f"\nYour part: {part}")
+    lines.append(f"\n{section(text, 'Working prompt')}")
+    if mine:
+        lines += ["\nRequirements. Put the ID in the name of the test that proves it, and make that test fail without your change:",
+                  *(f"- {r.id}: {r.requirement} Criterion: {r.criterion}" for r in mine)]
+    if near:
+        lines += ["\nLearned here before:", *(f"- {l['text']}" for l in near)]
+    checks = "\n".join(f"- {c['run'].replace('{python}', 'python').replace(' --junitxml={junit}', '')}" for c in project.config["checks"].values())
+    lines.append(f"""
+You may change: {', '.join(globs)}, and tests. Not the plan, not the requirements, not .powerflow/. No commits.
+If the brief is wrong or you need another file, stop and say so.
+
+Done when these pass:
+{checks}
+
+End your report with three parts:
+Evidence: each command, its exit code and the test counts. Say what you did not run.
+Open: what is missing or could not be tried for real.
+Found: things you noticed outside your part, one per line starting with "- ". Don't fix them.""")
+    return "\n".join(lines)
 
 
 def brief(project: Project, meta: dict) -> str:
@@ -256,8 +352,20 @@ def blockers(project: Project, meta: dict, fewer: str = "") -> list[str]:
                 how = (f"put {row.id} in the name of the test that proves it" if row.method.lower() == "test"
                        else f'record it with flow proof --req {row.id} --note "what you saw"')
                 out.append(f"{row.id} is not verified: {how}.")
-            elif row.method.lower() != "test" and notes[row.id].get("of") != mark:
+            elif row.method.lower() != "test" and notes[row.id].get("of") != project.product():
                 out.append(f"{row.id} was observed before the code changed. Look again, then record it with flow proof --req {row.id} --note \"...\".")
+    if size in "ML":
+        looks, product = meta.get("seen", {}), project.product()
+        lines = list(enumerate(done_lines(project, meta), 1))
+        blind = [f"{i}. {line}" for i, line in lines if line not in looks]
+        if blind:
+            out.append("Nobody looked at this for real yet:\n    " + "\n    ".join(blind) + '\n  flow seen 1 "what you did and saw", '
+                       'or if that is not possible yet: flow seen 1 --open "why".')
+        out += [f'The code changed since you looked at "{line}". Look again: flow seen {i} "...".' for i, line in lines
+                if line in looks and not looks[line]["open"] and looks[line]["of"] != product]
+    for i, item in enumerate(meta.get("found", []), 1):
+        if not item["then"]:
+            out.append(f'Found on the way and not placed: "{item["text"]}". Put it in the plan or decide against it: flow found {i} --then "...".')
     if size == "L":
         good = [r for r in meta["reviews"] if r["of"] == mark]
         if not good or good[-1]["verdict"] != "PASS":

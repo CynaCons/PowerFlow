@@ -10,7 +10,7 @@ from pathlib import Path
 import learning
 import proof
 import request
-from core import (Project, Refusal, git, ledger, load_session, log, save_session, user_home, write_json)
+from core import (Project, Refusal, git, heard, load_session, log, save_session, user_home, write_json)
 
 FLOW = Path(__file__).resolve().parent / "flow.py"
 START_LIMIT, TURN_LIMIT = 6000, 900
@@ -95,21 +95,27 @@ def turn_start(project: Project, event: dict) -> dict:
     write_json(user_home() / "last.json", {"session": session})
     if words.strip() and not MACHINE.match(words):  # messages from other agents are not the user speaking
         log(project, "said", session, words=words)
-    mark = project.fingerprint()
     cut_off = state.get("turn", {}).get("running")
-    state["turn"] = {"running": True, "root": str(project.root), "mark": mark, "plan": plan_mark(project), "board": False,
-                     "head": git(project.root, "rev-parse", "HEAD", check=False) if project.is_git else ""}
+    state["roots"] = [*(r for r in state.get("roots", []) if r != str(project.root)), str(project.root)][-5:]
+    working = [Project(r) for r, name in state.get("requests", {}).items() if name and r != str(project.root) and Path(r).is_dir()]
+    state["turn"] = {"running": True, "board": False, "marks": {str(p.root): marks(p) for p in (project, *working)}}
     save_session(session, state)
-    meta = request.current(project, session)
-    parts = [request_line(project, meta, mark) if meta else
+    lines = [request_line(p, meta, state["turn"]["marks"][str(p.root)]["mark"]) + ("" if p is project else f" It is in {p.root}.")
+             for p in (project, *working) if (meta := request.current(p, session))]
+    parts = ["\n".join(lines) if lines else
              "No request is open. A question needs none. For work, use the flow skill: understand, open, build, prove, close."]
-    if meta:
+    if lines:
         parts.append("If this message changes the task, it wins: update the request with flow amend. "
                      "If it corrects you, record it with flow correct.")
     if cut_off:
         parts.append("The last turn was interrupted before its end check. Look at what it left behind.")
     parts.append(plan_view(project, tasks=3))
     return context("UserPromptSubmit", clip("\n".join(parts), TURN_LIMIT))
+
+
+def marks(project: Project) -> dict:
+    return {"mark": project.fingerprint(), "plan": plan_mark(project),
+            "head": git(project.root, "rev-parse", "HEAD", check=False) if project.is_git else ""}
 
 
 def plan_mark(project: Project) -> str:
@@ -139,7 +145,7 @@ def guard(project: Project, event: dict) -> dict | None:
             return deny("The engine can't be changed from a project. Propose it as a change to the PowerFlow repository.")
     command = data.get("command", "")
     if project.config["private_words"] and re.search(r"\bgit\b.*\bcommit\b", command, re.S) and "POWERFLOW_WORDS_OK=1" not in command:
-        leaked = own_words(project, command)
+        leaked = own_words(elsewhere(project, command), session, command)
         if leaked:
             log(project, "refused", session, what="commit with the user's words")
             return deny(f'This commit contains the user\'s own words: "{leaked}". They stay on this machine unless they were meant '
@@ -147,9 +153,17 @@ def guard(project: Project, event: dict) -> dict | None:
     return None
 
 
-def own_words(project: Project, command: str, run: int = 8) -> str:
+def elsewhere(project: Project, command: str) -> Project:
+    """The repository a commit command works in, when it goes there by itself."""
+    before = re.split(r"\bcommit\b", command, maxsplit=1)[0]
+    there = re.findall(r"(?:\bcd|\bgit\s+-C)\s+(\"[^\"]+\"|'[^']+'|[^\s;&|]+)", before)
+    path = project.root / os.path.expanduser(there[-1].strip("'\"")) if there else project.root
+    return Project(path) if path.is_dir() else project
+
+
+def own_words(project: Project, session: str, command: str, run: int = 8) -> str:
     """The first stretch of eight words that is both in the commit and in a saved message."""
-    said = [r["words"] for r in ledger(project) if r["event"] == "said"][-200:]
+    said = [r["words"] for r in heard(project, session)][-200:]
     if not said or not project.is_git:
         return ""
     parts = [command, git(project.root, "diff", "--cached", "--unified=0", check=False)]
@@ -199,8 +213,20 @@ def worker_end(project: Project, event: dict) -> dict | None:
     elif kind.startswith("powerflow:builder") and not re.search(r"^\W*evidence\b", text, re.I | re.M) and not again:
         return {"decision": "block", "reason": "Add an Evidence section: each command you ran, its exit code, and the test counts. "
                                                "If something was not run, say so."}
+    listed = re.search(r"^\W*found\b\W*\n((?:\s*[-*] .+\n?)+)", text, re.I | re.M)
+    meta = next((m for p in working_in(project, session) if (m := request.current(p, session))), None)
+    if listed and meta and not again:
+        for item in re.findall(r"^\s*[-*] (.+)", listed.group(1), re.M):
+            if not re.match(r"(?i)(none|nothing)\b", item):
+                request.found(next(p for p in working_in(project, session) if request.current(p, session)), session, meta, item)
     log(project, "worker ended", session, kind=kind)
     return None
+
+
+def working_in(project: Project, session: str) -> list[Project]:
+    """This project, and every other one where the session has a request open."""
+    roots = [r for r, name in load_session(session).get("requests", {}).items() if name and r != str(project.root)]
+    return [project, *(Project(r) for r in roots if Path(r).is_dir())]
 
 
 def turn_end(project: Project, event: dict) -> dict | None:
@@ -209,27 +235,33 @@ def turn_end(project: Project, event: dict) -> dict | None:
     turn = state.get("turn")
     if not turn or not turn.get("running"):
         return None
-    if turn["root"] != str(project.root):  # the agent moved to another folder during the turn
-        project = Project(turn["root"])
-    changed = project.fingerprint() != turn["mark"]
-    done = {"plan": plan_mark(project) != turn["plan"], "board": turn["board"]}
-    track = project.config["track"] if project.plan.is_file() or project.config["track"] in ("board", "both") else "none"
-    need = {"plan": ["plan"], "board": ["board"], "both": ["plan", "board"], "none": [],
-            "either": [] if any(done.values()) else ["plan or board"]}[track]
-    missing = [n for n in need if not done.get(n)] if changed else []
-    broken = learning.reflexes_broken(project, touched(project, turn["head"])) if changed else []
-    if (missing or broken) and not event.get("stop_hook_active"):  # once per turn, never a loop
-        log(project, "sent back", session, missing=missing, reflexes=[b["id"] for b in broken])
-        say = []
+    say, notes = [], []
+    for root, before in turn.get("marks", {}).items():
+        here = Project(root)
+        changed = here.fingerprint() != before["mark"]
+        done = {"plan": plan_mark(here) != before["plan"], "board": turn["board"]}
+        track = here.config["track"] if here.plan.is_file() or here.config["track"] in ("board", "both") else "none"
+        need = {"plan": ["plan"], "board": ["board"], "both": ["plan", "board"], "none": [],
+                "either": [] if any(done.values()) else ["plan or board"]}[track]
+        missing = [n for n in need if not done.get(n)] if changed else []
+        broken = learning.reflexes_broken(here, touched(here, before["head"])) if changed else []
         if missing:
-            say.append(f"Files changed this turn but the {' and the '.join(missing)} did not. Tick what is proven, add what you discovered, then finish.")
+            where = "" if len(turn["marks"]) == 1 else f" in {here.root.name}"
+            say.append(f"Files changed{where} this turn but the {' and the '.join(missing)} did not. "
+                       "Tick what is proven, add what you discovered, then finish.")
         say += [f"{b['file']}:{b['line']}: {b['message']} ({b['id']})" for b in broken[:8]]
+        notes.append((here, {"files_changed": changed, "updated": [k for k, v in done.items() if v], "missing": missing,
+                             "reflexes": [b["id"] for b in broken]}))
+    back = bool(say) and not event.get("stop_hook_active")  # once per turn, never a loop
+    for here, note in notes:
+        if back and (note["missing"] or note["reflexes"]):
+            log(here, "sent back", session, missing=note["missing"], reflexes=note["reflexes"])
+        elif not back:
+            log(here, "turn ended", session, request=request.current(here, session).get("id"), **note)
+    if back:
         return {"decision": "block", "reason": "\n".join(say)}
     turn["running"] = False
     save_session(session, state)
-    meta = request.current(project, session)
-    log(project, "turn ended", session, files_changed=changed, updated=[k for k, v in done.items() if v],
-        missing=missing, reflexes=[b["id"] for b in broken], request=meta.get("id"))
     return None
 
 

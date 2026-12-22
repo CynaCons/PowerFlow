@@ -9,7 +9,7 @@ import contextlib
 import re
 from pathlib import Path
 
-from core import Project, Refusal, ledger, log, matches, new_id, now, read_json, write, write_json
+from core import Project, Refusal, heard, ledger, log, matches, new_id, now, read_json, write, write_json
 
 ACTIVE = 2.0
 CEILING = 5.0
@@ -42,11 +42,11 @@ def alike(a: str, b: str) -> float:
     return len(x & y) / len(x | y) if x | y else 0.0
 
 
-def said(project: Project, quote: str) -> bool:
+def said(project: Project, session: str, quote: str) -> bool:
     """Did the user really say this? Checked against the saved messages, not against the agent's memory."""
     flat = lambda t: re.sub(r"\W+", " ", t.lower()).strip()
     return len(flat(quote).split()) >= 3 and any(
-        flat(quote) in flat(r["words"]) for r in ledger(project) if r["event"] == "said")
+        flat(quote) in flat(r["words"]) for r in heard(project, session))
 
 
 def learn(project: Project, session: str, text: str, *, told: str = "", source: str = "",
@@ -62,7 +62,7 @@ def learn(project: Project, session: str, text: str, *, told: str = "", source: 
             raise Refusal('Write it as "When <situation>, <what to do>". A lesson without a situation gets applied everywhere.')
         if len(text) > 240:
             raise Refusal("Keep a lesson under 240 characters. Two ideas are two lessons.")
-        if told and not said(project, told):
+        if told and not said(project, session, told):
             raise Refusal("That quote is not in the user's saved messages. Quote at least three of their words exactly, "
                           "or leave --told out and let it be seen a second time.")
         near = [l for l in lessons(project) if alike(l["text"], text) >= 0.4]

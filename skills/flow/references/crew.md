@@ -1,25 +1,25 @@
 # Briefing a worker
 
-A worker knows only what the brief says. Start from the working prompt of the
-request and cut it down to the worker's part.
+A worker knows only what the brief says, so the engine writes it:
 
+```bash
+flow brief --worker --paths "src/export/**" --part "The CSV writer" --rows "SRS-EXP-001, SRS-EXP-002"
 ```
-Goal: <the result, one or two sentences>
-Requirements: <the rows it must satisfy, pasted>
-Context: <path:line and what is there now, lessons that apply>
-You may change: <paths>. Nothing else. No plan, no requirements, no commits.
-Done when: <command> prints <this>.
-Report: what changed, then "Evidence:" with each command, its exit code and the
-test counts, then what is open.
-```
+
+It holds the working prompt, those requirements with their criteria, the
+lessons about those paths, what may be changed, the checks and the shape of the
+report. Facts you looked up belong into the working prompt before you brief
+anybody (`flow amend`). Then every worker and every later session has them.
 
 - Parallel only when the paths don't overlap. At most `max_workers`.
 - Start with the model in `worker`. Step up only after it failed with a good
-  brief. `flow page` shows who built well here before.
+  brief. PowerSpawn also takes `effort`: low for mechanical work, high for
+  tricky debugging and reviews. `flow page` shows who built well here before.
 - PowerSpawn reaches other providers and other subscriptions. Native agents
   (`powerflow:builder`) need no setup.
 - Check it yourself: `git status` shows only allowed paths, then `flow proof`.
   A worker's report is a claim until the engine has run the checks.
+- File what is under `Found:` with `flow found`. A hook does it for native agents.
 - Failed twice with the same brief: the brief is the problem.
 
 The reviewer never sees the worker's report. Give it the output of `flow brief`

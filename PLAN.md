@@ -112,7 +112,7 @@ a version, so it cannot go stale. Verify: `python scripts/check.py` (plan lint
 ## v0.4 — The living engine
 > Owner, 2026-12-22: hooks, skills, commands and .md files that improve themselves, with one coordinator to talk to.
 
-### v0.4.0 — Hooks, requests, proof, requirements tables, trace (current) (ACTIVE)
+### v0.4.0 — Hooks, requests, proof, requirements tables, trace (COMPLETE)
 **Goal:** A rough request becomes a compiled prompt, a requirements table and a proven result, with the coordinator able to do all of it alone.
 - [x] Rubber duck round 1 on docs/DESIGN.md; design updated with what it found [agent: claude-opus-5.6]
 - [x] engine/: requests, proof on exact content, counterfactual test run, requirements tables, lessons, trace page [agent: claude-opus-5.6]
@@ -122,11 +122,13 @@ a version, so it cannot go stale. Verify: `python scripts/check.py` (plan lint
 - [x] Decisions D17-D20, templates, CHANGELOG, version 0.4.0 [agent: claude-opus-5.6]
 - [x] Smoke test: the hooks and one request run in a real Claude Code session [agent: claude-opus-5.6]
 
-### v0.5.0 — First real run
+### v0.5.0 — First real run (current) (ACTIVE)
 **Goal:** Build PowerSpawn effort levels with PowerFlow and fix what gets in the way.
-- [ ] PowerSpawn effort levels built as a PowerFlow request with a Sonnet worker, released
-- [ ] Rubber duck round 2 on the running engine
-- [ ] Smoke test: python scripts/check.py
+- [x] PowerSpawn effort levels built as a PowerFlow request with a Sonnet worker, released [agent: claude-opus-5.6]
+- [x] Rubber duck round 2 on the running engine [agent: claude-opus-5.6]
+- [x] Smoke test: python scripts/check.py [agent: claude-opus-5.6]
+- [x] Done-when lines looked at for real, closing card, side findings, worker briefs, work across repositories [agent: claude-opus-5.6]
+- [x] docs/srs: 8 more requirements, each with a test; skill, crew reference, DESIGN, CHANGELOG [agent: claude-opus-5.6]
 
 ### v0.6.0 — Sleep and reflexes
 **Goal:** What it learns stays small, true and reversible.

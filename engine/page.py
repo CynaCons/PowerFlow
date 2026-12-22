@@ -78,6 +78,7 @@ def curve(project: Project) -> str:
 def one_request(project: Project, meta: dict) -> str:
     text = request.body(project, meta["id"])
     parts = [f"<h4>{t}</h4><pre>{cell(section(text, t))}</pre>" for t in ("Their words", "Assumed", "Done when", "Working prompt") if section(text, t)]
+    parts.insert(0, f"<h4>What you were told</h4><pre>{cell(request.card(project, meta))}</pre>")
     done = proof.proofs(project, meta["id"])
     if done:
         parts.append("<h4>Proofs</h4>" + table(["Proof", "Result", "Tests passed", "Time"], [

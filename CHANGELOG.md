@@ -3,6 +3,22 @@
 Release notes are the closed iterations of [PLAN.md](PLAN.md). The version is
 `.claude-plugin/plugin.json`; `package.json` and this file's top section match.
 
+## 0.5.0 — 2026-12-22
+
+**Closed means looked at.** What the first real use taught: building effort
+levels for PowerSpawn with a Sonnet worker, 9 requirements, 44 new tests.
+
+- **Done-when lines are tried for real** before a feature closes (`flow seen`).
+  What nobody could try stays visibly open instead of hiding behind green tests.
+- **A closing card** with results, open points, assumptions, proof, exceptions
+  and side findings. The agent answers from it. `flow card` shows it again.
+- **Worker briefs** are written by the engine (`flow brief --worker`).
+- **Side findings** get a destination before closing (`flow found`).
+- **Several repositories**: your words, the end-of-turn check and the commit
+  guard follow the session into every project it works in.
+- The run on the old code no longer imports the new code through an editable
+  Python install.
+
 ## 0.4.0 — 2026-12-22
 
 **The living engine, part one.** Hand over a rough request and get back a
