@@ -177,3 +177,11 @@ def test_srs_hook_010_every_way_to_commit(repo):
     repo.write("app.py", "# the secret project of my employer needs a better export\n")
     for command in ("git commit -m x app.py", "git commit -m 'fix: docs; tidy' -a", "git commit -m 'docs & tests' -a"):
         assert denied(repo.hook("guard", tool_input={"command": command})), command
+
+
+def test_other_reviewers_are_left_alone(repo):
+    repo.open(size="L")
+    repo.flow("brief")
+    end = lambda kind: repo.hook("worker-end", agent_type=kind, last_assistant_message="Looks fine.")
+    assert end("other-plugin:code-reviewer") is None
+    assert end("powerflow:reviewer")["decision"] == "block"

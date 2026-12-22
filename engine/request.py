@@ -111,10 +111,10 @@ def open_request(project: Project, session: str, title: str, text: str, *, size:
         raise Refusal(f"{busy['id']} is still open in this session. Close it, or set it aside with flow park.")
     check_body(text)
     request = new_id("INT")
-    said, before = new_words(project, session), proof.last_full(project)
+    said = new_words(project, session)
     meta = {"id": request, "title": title, "state": "open", "size": size, "crew": crew, "builder": builder or crew,
             "opened": now(), "heard": now(), "session": session, "files": [f.strip() for f in files.split(",") if f.strip()], "p": p,
-            "base": project.snapshot(f"{request}/start"), "checks": project.config["checks"], "reviews": [], "tests_before": proof.count(before),
+            "base": project.snapshot(f"{request}/start"), "checks": project.config["checks"], "reviews": [], "tests_before": proof.baseline(project),
             "mark": project.fingerprint()}
     write(folder(project) / f"{request}.md", f"# {request}: {title}\n\n{text.strip()}\n\n## Their words\n"
           + ("\n\n".join("> " + w.replace("\n", "\n> ") for w in said) or "(not captured)") + "\n")
@@ -183,6 +183,8 @@ def verdict(project: Project, session: str, text: str, witnessed: bool, who: str
 def surprise(project: Project, meta: dict, files: list[str]) -> tuple[float, list[str]]:
     """How far reality was from the prediction, 0 to 1, with the reasons."""
     real = [f for f in files if not project.is_test(f) and not f.endswith(".md") and not matches(f, project.config["ignore"])]
+    if not project.is_git:  # without git nobody knows what changed
+        real, files = [], meta["files"]
     odd = [f for f in real if not matches(f, meta["files"])]
     idle = [g for g in meta["files"] if not any(matches(f, [g]) for f in files)]
     miss = len(odd) / len(real) if real else 0.0

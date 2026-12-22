@@ -1,6 +1,7 @@
 """Proof: the engine runs the checks itself and ties the result to the exact code it saw."""
 from __future__ import annotations
 
+import ast
 import contextlib
 import hashlib
 import json
@@ -111,7 +112,7 @@ def prove(project: Project, session: str, intent: str, only: list[str] | None = 
     broken = reflexes_broken(project, None)
     record = {"id": new_id("PRF"), "at": now(), "intent": intent, "fingerprint": digest(after),
               "complete": not only or set(only) == set(checks), "results": results, "reflexes": broken,
-              "moved": moved,
+              "moved": moved, "head": git(project.root, "rev-parse", "HEAD", check=False) if project.is_git else "",
               "ok": all(r["exit"] == 0 for r in results) and not broken and not moved}
     write_json(project.local / "proofs" / f"{record['id']}.{intent or 'none'}.json", record)
     log(project, "proof", session, intent=intent, id=record["id"], ok=record["ok"], tests=count(record),
@@ -147,6 +148,15 @@ def last_paths(project: Project) -> list[Path]:
 
 def last_full(project: Project) -> dict:
     return next((r for p in last_paths(project) if (r := read_json(p, {}))), {})
+
+
+def baseline(project: Project) -> int:
+    """How many tests passed before now, if the last proof is about this line of work and not about another branch."""
+    last = last_full(project)
+    head = last.get("head")
+    if head and git(project.root, "merge-base", head, "HEAD", check=False) != head:
+        return 0
+    return count(last)
 
 
 def notes(project: Project) -> dict:
@@ -202,7 +212,19 @@ def installed_here(root: Path, where: Path, links: list[str]) -> list[str]:
         for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
             if line.strip() and not line.startswith("import") and Path(line).is_relative_to(root):
                 out.append(str(where / Path(line).relative_to(root)))
-    return out
+    # Other editable installs map package names to folders in a small module of their own.
+    names = {}
+    for finder in (p for folder in folders for p in folder.glob("__editable__*.py")):
+        found = re.search(r"^MAPPING\b[^=]*= (\{.*\})$", finder.read_text(encoding="utf-8", errors="replace"), flags=re.M)
+        with contextlib.suppress(ValueError, SyntaxError):
+            names.update(ast.literal_eval(found.group(1)) if found else {})
+    shims = where.parent / "packages"
+    for name, target in names.items():
+        if "." not in name and Path(target).is_relative_to(root):
+            shims.mkdir(exist_ok=True)
+            with contextlib.suppress(OSError):  # it exists, or Windows without the right to link
+                (shims / name).symlink_to(where / Path(target).relative_to(root), target_is_directory=True)
+    return [str(shims), *out] if shims.is_dir() else out
 
 
 def in_a_copy(project: Project, commit: str, files: list[str]) -> list[dict]:

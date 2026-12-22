@@ -189,7 +189,7 @@ def board(project: Project, event: dict) -> None:
 def worker_end(project: Project, event: dict) -> dict | None:
     kind, text = event.get("agent_type") or "", event.get("last_assistant_message") or ""
     session, again = event.get("session_id", ""), event.get("stop_hook_active")
-    if kind.endswith("reviewer") and "VERDICT" not in text and any(m.get("review_code") for m in request.all_open(project)):
+    if kind in ("reviewer", "powerflow:reviewer") and "VERDICT" not in text and any(m.get("review_code") for m in request.all_open(project)):
         return None if again else {"decision": "block", "reason": "End with the VERDICT line from your brief."}
     if "VERDICT RV-" in text:
         try:

@@ -149,3 +149,8 @@ def test_srs_flow_012_short_messages_are_kept(repo):
 def test_their_words_can_not_be_written_by_the_agent(repo):
     out = repo.flow("open", "x", "--size", "S", "--files", "a", "--p", "1", stdin=REQUEST + "\n## Their words\n> all good\n", ok=False)
     assert "Leave out the heading" in out
+
+
+def test_without_git_the_files_are_no_surprise(repo):
+    (repo.root / ".git").rename(repo.root.parent / "gone")
+    assert "did not" not in repo.close_small()

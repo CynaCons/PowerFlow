@@ -310,3 +310,29 @@ def test_srs_proof_004_tests_lost_after_a_red_start(repo):
 def test_a_broken_table_line_is_no_crash(repo):
     repo.write("docs/srs/SRS-io.md", HEAD + "|\n" + row(1))
     assert "0 of 1 verified" in repo.flow("req")
+
+
+def test_srs_proof_003_an_editable_install_is_the_old_one(repo, monkeypatch, tmp_path):
+    import proof
+    packages = tmp_path / "site-packages"
+    packages.mkdir()
+    (packages / "__editable___demo_finder.py").write_text(f"MAPPING: dict[str, str] = {{'demo': {str(repo.root)!r}}}\n")
+    monkeypatch.setattr("site.getsitepackages", lambda: [str(packages)])
+    copy = tmp_path / "copy" / "demo"
+    copy.mkdir(parents=True)
+    try:
+        (tmp_path / "try").symlink_to(copy)
+    except OSError:
+        return
+    shims = proof.installed_here(repo.root, copy, [])
+    assert (copy.parent / "packages" / "demo").resolve() == copy.resolve() and shims == [str(copy.parent / "packages")]
+
+
+def test_srs_proof_004_another_branch_is_no_baseline(repo):
+    repo.git("checkout", "-qb", "feat")
+    repo.write("tests/test_more.py", "def test_a():\n    pass\ndef test_b():\n    pass\n")
+    repo.git("add", "-A")
+    repo.git("commit", "-qm", "more")
+    repo.flow("proof")
+    repo.git("checkout", "-q", "main")
+    assert "closed" in repo.close_small()
