@@ -141,6 +141,10 @@ def proofs(project: Project, intent: str) -> list[dict]:
     return sorted(found, key=lambda p: p["at"])
 
 
+def by_id(project: Project, name: str) -> dict:
+    return next((read_json(p, {}) for p in (project.local / "proofs").glob(f"{name}.*.json")), {}) if name else {}
+
+
 def last_paths(project: Project) -> list[Path]:
     """The last full proof of this worktree, and of any worktree for one that has none yet."""
     here = hashlib.sha256(str(project.root).encode()).hexdigest()[:12]

@@ -112,7 +112,7 @@ def open_request(project: Project, session: str, title: str, text: str, *, size:
     meta = {"id": request, "title": title, "state": "open", "size": size, "crew": crew, "builder": builder or crew,
             "opened": now(), "heard": now(), "session": session, "files": [f.strip() for f in files.split(",") if f.strip()], "p": p,
             "base": project.snapshot(f"{request}/start"), "checks": project.config["checks"], "reviews": [], "tests_before": proof.baseline(project),
-            "mark": project.fingerprint(), "head": git(project.root, "rev-parse", "-q", "--verify", "HEAD", check=False) if project.is_git else ""}
+            "mark": project.fingerprint(), "proof_before": proof.before_now(project).get("id", ""), "head": git(project.root, "rev-parse", "-q", "--verify", "HEAD", check=False) if project.is_git else ""}
     write(folder(project) / f"{request}.md", f"# {request}: {title}\n\n{text.strip()}\n\n## Their words\n"
           + ("\n\n".join("> " + w.replace("\n", "\n> ") for w in said) or "(not captured)") + "\n")
     save(project, meta)
@@ -187,7 +187,7 @@ def card(project: Project, meta: dict) -> str:
     rows = [r for r in req.rows(project) if r.live and r.source and meta["id"] in r.source]
     req.link(rows, proof.tests_of(done[-1] if done else {}))
     good = sum(req.verified(r, proof.notes(project)) for r in rows)
-    facts = [f"{proof.count(done[-1])} tests pass" if done and (done[-1]["ok"] or old_failures(project, meta, done[-1])) else "not proven"]
+    facts = [f"{proof.count(done[-1])} tests pass" if done and (done[-1]["ok"] or old_failures(project, meta, done[-1], run=False)) else "not proven"]
     if rows:
         facts.append(f"{good} of {len(rows)} requirements verified")
     if meta["reviews"]:
@@ -324,7 +324,8 @@ def blockers(project: Project, meta: dict, fewer: str = "") -> list[tuple[str, s
         out.append(("proof", f"The project changed while the checks ran ({', '.join(last['moved'][:3])}), so the proof is about neither version. "
                    "If the checks write that file, add it to .gitignore. Then run flow proof again."))
     elif not last["ok"] and not old_failures(project, meta, last):
-        out.append(("proof", "The last proof failed. Fix the first error, then run flow proof once."))
+        out.append(("proof", "The last proof failed. Fix the first error, then run flow proof once."
+                    + ("" if meta.get("head") else " Failures from before this request can only be told apart when the project had a commit by then.")))
     elif last["fingerprint"] != mark:
         out.append(("proof", "The code changed after the last proof, so it no longer counts. Run flow proof."))
     source = {f: n for f, n in changed.items() if not project.is_test(f) and not f.endswith(".md")
@@ -423,23 +424,30 @@ def close(project: Project, session: str, meta: dict, fewer: str = "", there: st
     return meta
 
 
-def old_failures(project: Project, meta: dict, last: dict) -> list[str]:
-    """The tests that fail, when each of them also fails on the last commit from before this request and nothing else is wrong.
-    That is tried, not remembered: broken work nobody committed is not an old failure, whoever left it there."""
+def old_failures(project: Project, meta: dict, last: dict, run: bool = True) -> list[str]:
+    """The tests that fail, when each of them also fails without this request and nothing else is wrong.
+    That is tried, not remembered, on the last commit and on the code this request started from: broken work nobody
+    committed is not an old failure, and neither is breaking a fix nobody committed."""
     if last["ok"] or last["moved"] or last["reflexes"] or not meta.get("head"):
         return []
     failed = set(proof.red(last))
     if not failed or any(r["exit"] and not proof.red({"results": [r]}) for r in last["results"]):
         return []
-    was_green = {f"{t['group']} {t['name']}".strip() for p in proof.proofs(project, meta["id"]) for t in proof.tests_of(p) if t["status"] == "passed"}
+    was_green = {f"{t['group']} {t['name']}".strip() for p in [*proof.proofs(project, meta["id"]), proof.by_id(project, meta.get("proof_before", ""))]
+                 for t in proof.tests_of(p) if t["status"] == "passed"}
     if failed & was_green:
         return []
-    if "red_at_head" not in meta:
+    if "red_without" not in meta:
+        if not run:  # looking at a request should not start its tests
+            return []
         checks = [(n, c) for n, c in project.config["checks"].items() if any(r["check"] == n and r["exit"] for r in last["results"])]
-        with proof.copy_at(project, meta["head"]) as where:
-            meta["red_at_head"] = proof.red({"results": [proof.run(project, n, c, where) for n, c in checks]})
+        both = []
+        for commit in (meta["head"], meta["base"]):
+            with proof.copy_at(project, commit) as where:
+                both.append(set(proof.red({"results": [proof.run(project, n, c, where) for n, c in checks]})))
+        meta["red_without"] = sorted(both[0] & both[1])
         save(project, meta)
-    return sorted(failed) if failed <= set(meta["red_at_head"]) else []
+    return sorted(failed) if failed <= set(meta["red_without"]) else []
 
 
 WAIVED = {"lost tests": "fewer tests", "old code": "already there"}
