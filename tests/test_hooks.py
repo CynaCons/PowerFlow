@@ -1,4 +1,5 @@
 import json
+import os
 
 import pytest
 
@@ -139,6 +140,7 @@ def test_srs_hook_012_interrupted_turn_is_noticed(repo):
 
 def test_srs_hook_013_git_is_left_alone(repo):
     files = lambda: sorted((str(p), p.read_bytes()) for p in (repo.root / ".git").rglob("*") if p.is_file())
+    os.utime(repo.root / "PLAN.md", (1, 1))  # touched but not changed: git diff would refresh its index
     before = files()
     repo.said("x")
     repo.write("app.py", "x = 6\n")

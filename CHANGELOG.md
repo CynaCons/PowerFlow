@@ -3,6 +3,11 @@
 Release notes are the closed iterations of [PLAN.md](PLAN.md). The version is
 `.claude-plugin/plugin.json`; `package.json` and this file's top section match.
 
+## 0.7.1 — 2026-12-22
+
+- The hooks no longer refresh git's index, which could block a git command you
+  ran at the same moment.
+
 ## 0.7.0 — 2026-12-22
 
 **Skill changes prove themselves.**
