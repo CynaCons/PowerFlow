@@ -34,7 +34,10 @@ Looking
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import os
+import shutil
+import signal
 import sys
 from pathlib import Path
 
@@ -62,6 +65,9 @@ def do_init(project, session, a):
     checks = project.config["checks"]
     print("Checks: " + (", ".join(f"{k} = {v['run']}" for k, v in checks.items()) if checks else
           "none found. Add the test command to .powerflow/config.json."))
+    if not importlib.util.find_spec("powerplan") and not shutil.which("uvx") and not shutil.which("powerplan-mcp"):
+        print('PowerPlan is not installed, and only it may write the plan: pip install powerplan-mcp. '
+              'Or set "track" to "none" in .powerflow/config.json to work without a plan.')
     if fresh:
         print("Next: fill in .powerflow/PROFILE.md with the direction, commands and conventions that would be costly to miss.")
 
@@ -74,6 +80,7 @@ def do_open(project, session, a):
     if not request.new_words_kept(project, meta):
         print("Their words were not captured, because no hook heard them. Put what they said into Said as exactly as you can.")
     if a.size in "ML":
+        print("Before you build, tell the user in at most five lines what you understood and what you assume. Don't wait for an answer.")
         print(f"Requirements first: rows in {project.config['requirements']}/SRS-<feature>.md with Source {meta['id']}.\n| {' | '.join(req.COLUMNS)} |")
 
 
@@ -173,12 +180,13 @@ def do_review(project, session, a):
 
 def do_close(project, session, a):
     meta = request.need(project, session)
-    if project.config["checks"] != meta["checks"]:
-        print("Note: the checks in config.json changed during this request.")
     meta = request.close(project, session, meta, fewer=a.fewer_tests, there=a.already_there, untried=a.untried)
     print(f"{meta['id']} closed. Surprise {meta['surprise']:.2f}" + (f": {'; '.join(meta['why'])}." if meta["why"] else ", as expected."))
     limit = 0.7 if learning.requests_closed(project) <= 5 else 0.5
     if meta["surprise"] >= limit:
+        waiting = [l for l in learning.lessons(project) if l["strength"] < learning.ACTIVE][:5]
+        for l in waiting:
+            print(f"Seen once before: {l['text']} Same thing again: flow learn --again {l['id']}")
         print('Worth one lesson. What would have made this go as predicted? flow learn "When ..., ..." --paths GLOBS')
     print(f"\nFor the user, in their language and as short as it can be:\n\n{request.card(project, meta)}\n")
     if meta.get("slept"):
@@ -258,6 +266,7 @@ def do_lessons(project, session, a):
 
 
 def do_try(project, session, a):
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))  # so the copies are cleaned up when it is stopped
     result = replay.replay(project, session, Path(a.folder), learned_from=req_ids(a.learned_from), go=a.go)
     if not a.go:
         print(f"This starts up to {result['runs']} agent runs with: {project.config['agent']}\nPast requests: {', '.join(result['cases'])}\n"

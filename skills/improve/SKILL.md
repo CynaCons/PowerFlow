@@ -53,7 +53,9 @@ change the skill, and let past requests decide.
    user before you spend that.
 3. `flow try FOLDER --from … --go` runs old and new version on at least five
    past requests, on the code from before them. It installs the new one only if
-   it passes three more tries and breaks nothing. A failed version is remembered.
+   it passes three more tries and breaks nothing. A failed version is
+   remembered. It takes long: run it in the background. Started again after an
+   interruption, it goes on where it stopped.
 
 ## Undo
 

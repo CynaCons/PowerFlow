@@ -1,7 +1,8 @@
 # Agent Instructions — PowerFlow
 
-This repo *is* the method: one skill (`skills/powerflow/SKILL.md`), the
-templates it stamps, opt-in guards. Codex/Copilot/Cursor load this file; Claude
+This repo is a Claude Code plugin: hooks, a small Python engine (`engine/`),
+skills, agents, templates. How it works: `docs/DESIGN.md`. What it must do:
+`docs/srs/`. Work on it with the `flow` skill. Codex/Copilot/Cursor load this file; Claude
 loads `CLAUDE.md`, which points here. Read `PRD.md` before inventing scope.
 
 ## Commands
@@ -11,7 +12,7 @@ python -m powerplan                             # the MCP server; .mcp.json here
 python scripts/check.py                         # verify: check_plan · versions agree · guard tests
 npm test                                        # the 18 guard tests alone
 node extras/guards/check-plan.mjs PLAN.md       # the Node mirror on our own plan (D13 gate)
-claude plugin validate .                        # manifests + the one skill
+claude plugin validate .                        # manifests, skills, agents, hooks
 claude plugin marketplace update powerflow && claude plugin uninstall powerflow@powerflow && claude plugin install powerflow@powerflow   # refresh the installed copy after skill edits
 ```
 

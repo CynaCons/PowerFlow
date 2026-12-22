@@ -150,13 +150,24 @@ def last_full(project: Project) -> dict:
     return next((r for p in last_paths(project) if (r := read_json(p, {}))), {})
 
 
-def baseline(project: Project) -> int:
-    """How many tests passed before now, if the last proof is about this line of work and not about another branch."""
+def red(record: dict) -> list[str]:
+    """The tests that failed in a proof."""
+    return sorted({f"{t['group']} {t['name']}".strip() for t in tests_of(record) if t["status"] == "failed"})
+
+
+def before_now(project: Project) -> dict:
+    """The last proof, if it is about this line of work and not about another branch."""
     last = last_full(project)
     head = last.get("head")
-    if head and git(project.root, "merge-base", head, "HEAD", check=False) != head:
-        return 0
-    return count(last)
+    return {} if head and git(project.root, "merge-base", head, "HEAD", check=False) != head else last
+
+
+def baseline(project: Project) -> int:
+    return count(before_now(project))
+
+
+def baseline_red(project: Project) -> list[str]:
+    return red(before_now(project))
 
 
 def notes(project: Project) -> dict:
@@ -167,23 +178,26 @@ def notes(project: Project) -> dict:
 @contextlib.contextmanager
 def copy_at(project: Project, commit: str):
     """A throwaway checkout of a snapshot, borrowing installed dependencies from the project."""
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
-        where = Path(tmp) / project.root.name
-        # The project's own git hooks have no business in a throwaway copy.
-        git(project.root, "-c", f"core.hooksPath={os.devnull}", "worktree", "add", "-q", "--detach", str(where), commit)
-        borrowed = []
-        try:
-            for name in project.config["links"]:
-                source, target = project.root / name, where / name
-                if source.is_dir() and not target.exists():
-                    with contextlib.suppress(OSError):  # Windows without the right to link
-                        borrowed.append(target)
-                        borrow(project.root, source, target)
-            yield where
-        finally:
-            for target in borrowed:  # links only, never what they point to
-                target.unlink() if target.is_symlink() else shutil.rmtree(target, ignore_errors=True)
-            git(project.root, "worktree", "remove", "--force", str(where), check=False)
+    try:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            where = Path(tmp) / project.root.name
+            # The project's own git hooks have no business in a throwaway copy.
+            git(project.root, "-c", f"core.hooksPath={os.devnull}", "worktree", "add", "-q", "--detach", str(where), commit)
+            borrowed = []
+            try:
+                for name in project.config["links"]:
+                    source, target = project.root / name, where / name
+                    if source.is_dir() and not target.exists():
+                        with contextlib.suppress(OSError):  # Windows without the right to link
+                            borrowed.append(target)
+                            borrow(project.root, source, target)
+                yield where
+            finally:
+                for target in borrowed:  # links only, never what they point to
+                    target.unlink() if target.is_symlink() else shutil.rmtree(target, ignore_errors=True)
+                git(project.root, "worktree", "remove", "--force", str(where), check=False)
+    finally:
+        git(project.root, "worktree", "prune", check=False)  # also when it was stopped halfway
 
 
 def borrow(root: Path, source: Path, target: Path) -> None:

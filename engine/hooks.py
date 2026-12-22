@@ -10,7 +10,7 @@ from pathlib import Path
 import learning
 import proof
 import request
-from core import (Project, Refusal, git, heard, load_session, log, save_session, user_home, write_json)
+from core import (Project, Refusal, git, heard, load_session, log, marks, plan_mark, save_session, user_home, write_json)
 
 FLOW = Path(__file__).resolve().parent / "flow.py"
 START_LIMIT, TURN_LIMIT = 6000, 900
@@ -98,9 +98,11 @@ def turn_start(project: Project, event: dict) -> dict:
     cut_off = state.get("turn", {}).get("running")
     state["roots"] = [*(r for r in state.get("roots", []) if r != str(project.root)), str(project.root)][-5:]
     working = [Project(r) for r, name in state.get("requests", {}).items() if name and r != str(project.root) and Path(r).is_dir()]
-    state["turn"] = {"running": True, "board": False, "marks": {str(p.root): marks(p) for p in (project, *working)}}
+    now_at = {str(p.root): marks(p) for p in (project, *working)}
+    state["turn"] = {"running": True, "board": False, "marks": dict(now_at)}
+    state["turn"]["marks"].update(state.pop("carry", {}))  # a worker was running: that turn is checked with this one
     save_session(session, state)
-    lines = [request_line(p, meta, state["turn"]["marks"][str(p.root)]["mark"]) + ("" if p is project else f" It is in {p.root}.")
+    lines = [request_line(p, meta, now_at[str(p.root)]["mark"]) + ("" if p is project else f" It is in {p.root}.")
              for p in (project, *working) if (meta := request.current(p, session))]
     parts = ["\n".join(lines) if lines else
              "No request is open. A question needs none. For work, use the flow skill: understand, open, build, prove, close."]
@@ -111,16 +113,6 @@ def turn_start(project: Project, event: dict) -> dict:
         parts.append("The last turn was interrupted before its end check. Look at what it left behind.")
     parts.append(plan_view(project, tasks=3))
     return context("UserPromptSubmit", clip("\n".join(parts), TURN_LIMIT))
-
-
-def marks(project: Project) -> dict:
-    return {"mark": project.fingerprint(), "plan": plan_mark(project),
-            "head": git(project.root, "rev-parse", "HEAD", check=False) if project.is_git else ""}
-
-
-def plan_mark(project: Project) -> str:
-    import hashlib
-    return hashlib.sha256(project.plan.read_bytes()).hexdigest() if project.plan.is_file() else ""
 
 
 def deny(reason: str) -> dict:
@@ -274,6 +266,8 @@ def turn_end(project: Project, event: dict) -> dict | None:
     if back:
         return {"decision": "block", "reason": "\n".join(say)}
     turn["running"] = False
+    if busy:
+        state["carry"] = turn["marks"]
     save_session(session, state)
     return None
 

@@ -31,7 +31,14 @@ SIZE = 8000
 
 def cases(project: Project, without: list[str]) -> list[dict]:
     found = [read_json(p, {}) for p in request.folder(project).glob("INT-*.json")]
-    return sorted((m for m in found if m.get("exam") and m["id"] not in without), key=lambda m: m["closed"], reverse=True)
+    return sorted((m for m in found if m.get("exam") and its_tests(project, m) and m["id"] not in without), key=lambda m: m["closed"], reverse=True)
+
+
+def its_tests(project: Project, case: dict) -> list[str]:
+    """The test files written for a request. Without any it can't judge an answer."""
+    names = git(project.root, "diff", "--name-only", "--no-renames", "--diff-filter=d", case["base"], case["end"], check=False)
+    names = [f for f in names.splitlines() if project.is_test(f)]
+    return names if any(proof.runnable(project, f) for f in names) else []
 
 
 def load_candidate(project: Project, folder: Path) -> dict:
@@ -79,8 +86,9 @@ def sit(project: Project, case: dict, skill: dict | None) -> bool:
                                encoding="utf-8", capture_output=True, timeout=project.config["timeout"])
             except subprocess.TimeoutExpired:
                 return False
-        tests = [f for f in git(project.root, "diff", "--name-only", "--no-renames", "--diff-filter=d",
-                                case["base"], case["end"]).splitlines() if project.is_test(f)]
+        tests = its_tests(project, case)
+        for name in tests:  # the agent may have written files of the same name
+            (where / name).unlink(missing_ok=True)
         git(where, "checkout", case["end"], "--", *tests)
         these = [t for t in tests if proof.runnable(project, t)]
         results = [proof.run(project, n, c, where, these) for n, c in project.config["checks"].items()
@@ -103,7 +111,8 @@ def without_history(where: Path):
         def writable(retry, path, _):  # git keeps its objects read-only, and Windows then refuses to delete them
             os.chmod(path, 0o700)
             retry(path)
-        shutil.rmtree(link, onerror=writable)
+        if link.exists():  # the agent can do what it likes in there
+            shutil.rmtree(link, onerror=writable)
         aside.rename(link)
 
 
@@ -131,16 +140,25 @@ def replay(project: Project, session: str, folder: Path, *, learned_from: list[s
     old = {"name": candidate["name"], "files": {p.relative_to(current).as_posix(): p.read_text(encoding="utf-8")
            for p in current.rglob("*") if p.is_file()}} if current.is_dir() else None
     began, done = time.monotonic(), 0
+    git(project.root, "worktree", "prune", check=False)
+    # Each result is kept at once, so a try that was cut off goes on where it stopped.
+    kept = project.local / "tries" / f"{candidate['mark']}.json"
+    results = read_json(kept, {})
     tally = {case["id"]: [0, 0] for case in exam}
     for turn in range(1, TRIALS + 1):
         for case in exam:
             for arm, skill in enumerate((old, candidate)):
-                tally[case["id"]][arm] += sit(project, case, skill)
-                done += 1
+                key = f"{case['id']} {'new' if arm else 'now'} {turn}"
+                if key not in results:
+                    results[key] = sit(project, case, skill)
+                    write_json(kept, results)
+                    done += 1
+                tally[case["id"]][arm] += results[key]
         if turn >= 2 and sum(new - before for before, new in tally.values()) < 1:
             break  # not ahead after two rounds: the third would cost more than it could tell
     scores = {k: tuple(v) for k, v in tally.items()}
     better, why = judge(scores)
+    kept.unlink(missing_ok=True)
     log(project, "replayed", session, skill=candidate["name"], better=better, why=why, scores=scores, runs=done,
         seconds=round(time.monotonic() - began))
     if better:

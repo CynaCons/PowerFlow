@@ -12,6 +12,8 @@ How a skill changes without getting worse.
 | SRS-EVO-006 | The agent in a try shall not see the solution in the git history. | security | INT-0d27cc | must | The scripted agent finds one commit in its copy and no powerflow references | Test | agreed | passed: test_srs_evo_001_srs_evo_005_srs_evo_006_srs_evo_007_a_whole_try |
 | SRS-EVO-007 | A try shall stop after two rounds when the new version is not ahead. | performance | INT-0d27cc | should | With an agent that always succeeds only two of three rounds are run | Test | agreed | passed: test_srs_evo_001_srs_evo_005_srs_evo_006_srs_evo_007_a_whole_try |
 | SRS-EVO-008 | Adding a reflex shall state in how many past requests it would have spoken up. | functional | INT-0d27cc | must | After two requests that added the pattern and one that did not, the output says 2 | Test | agreed | passed: test_srs_evo_008_a_reflex_knows_the_past |
+| SRS-EVO-009 | A try that was cut off shall continue where it stopped and leave no worktree behind. | functional | INT-0d27cc | must | After a termination signal one worktree is left, the project's own, and the second start runs fewer agents | Test | agreed | passed: test_srs_evo_009_a_cut_off_try_goes_on |
+| SRS-EVO-010 | Only requests with their own test files shall be used to judge a skill. | functional | INT-0d27cc | must | Five closed requests verified by review give no exam | Test | agreed | passed: test_srs_evo_010_requests_without_tests_are_no_exam |
 
 ## Analysis
 

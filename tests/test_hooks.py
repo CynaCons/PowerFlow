@@ -228,3 +228,21 @@ def test_srs_hook_017_the_plan_waits_for_workers(repo):
     repo.said("next")
     repo.write("app.py", "x = 10\n")
     assert repo.hook("turn-end", background_tasks=[])["decision"] == "block"
+
+
+def test_srs_hook_018_a_postponed_check_is_made_up(repo):
+    repo.said("start")
+    repo.write("app.py", "x = 9\n")
+    assert repo.hook("turn-end", background_tasks=[{"id": "b1", "type": "subagent", "status": "running"}]) is None
+    repo.said("<task-notification>done</task-notification>")
+    assert repo.hook("turn-end")["decision"] == "block"
+    assert repo.hook("turn-end", stop_hook_active=True) is None
+    repo.said("next")
+    assert repo.hook("turn-end") is None
+
+
+def test_srs_hook_014_a_request_opened_during_the_turn(repo, second):
+    repo.said("start")
+    second.open()
+    second.write("app.py", "x = 7\n")
+    assert "in second" in repo.hook("turn-end")["reason"]

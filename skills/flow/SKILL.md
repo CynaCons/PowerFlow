@@ -58,6 +58,10 @@ happened, and the difference is what the engine learns from.
 the user can then do or see, not "tests pass". Begin each line of **Assumed**
 with its kind: `- [naming] The button is called Export.`
 
+A small fix needs only the last two sections. For M and L, tell the user now, in
+at most five lines, what you understood and what you assume, and go on without
+waiting. They spot a wrong reading in seconds.
+
 From now on follow the working prompt, not the original message. If a newer
 message changes the task, the newer message wins: `flow amend`.
 
@@ -104,6 +108,9 @@ flow close        # lists everything that is missing, or closes. Commit after th
 ```
 
 If the engine didn't see the reviewer's verdict, save the review to a file: `flow review FILE`.
+
+Checks that take longer than two minutes: run `flow proof` and `flow close` in
+the background, or with a longer timeout.
 
 Red: read the first error, fix it, run once more. Tests with fakes verify the
 code. `flow seen` is about the real thing: start it, look at it. Nobody can look

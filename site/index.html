@@ -1,113 +1,142 @@
-<!doctype html>
-<html lang="en">
+<!DOCTYPE html>
+<html lang="en" data-tool="flow">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PowerFlow</title>
-<meta name="description" content="One skill for the way I build software with agents: PRD once, PLAN.md through powerplan, SRS rows before code, close the loop before done, workers through PowerSpawn.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230F766E'/%3E%3Cpath d='M8 22 L14 10 L18 18 L24 8' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
-<style>
-:root{--ground:#F3F5F7;--surface:#fff;--line:#D5DCE3;--ink:#172033;--ink2:#3C4A5C;--muted:#66758A;--accent:#0F766E;--accent-soft:#D9F0EC;--code:#EEF2F5;
---serif:"Source Serif 4",Georgia,serif;--sans:"IBM Plex Sans",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,Consolas,monospace}
-@media (prefers-color-scheme:dark){:root{--ground:#0F141A;--surface:#161D26;--line:#2A3542;--ink:#E6EBF0;--ink2:#C2CBD6;--muted:#93A1B3;--accent:#2DD4BF;--accent-soft:#12312E;--code:#1B242E}}
-*{box-sizing:border-box}
-body{margin:0;background:var(--ground);color:var(--ink);font-family:var(--sans);font-size:17px;line-height:1.55;padding:0 16px 72px}
-a{color:var(--accent);text-decoration:none;border-bottom:1px solid color-mix(in srgb,var(--accent) 40%,transparent)}
-a:hover{border-bottom-color:var(--accent)}
-.wrap{max-width:880px;margin:0 auto}
-header{padding:64px 0 32px;border-bottom:1px solid var(--line)}
-.kicker{font-family:var(--mono);font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
-h1{font-family:var(--serif);font-weight:600;font-size:clamp(2.4rem,6vw,3.6rem);line-height:1.05;margin:.4rem 0 1rem;letter-spacing:-.01em}
-.lead{font-size:1.25rem;color:var(--ink2);max-width:36em;margin:0}
-.links{display:flex;flex-wrap:wrap;gap:.5rem 1.5rem;margin-top:1.5rem;font-size:.95rem}
-h2{font-family:var(--serif);font-weight:600;font-size:1.7rem;margin:3rem 0 1rem}
-p{max-width:40em}
-pre{font-family:var(--mono);font-size:.85rem;line-height:1.5;background:var(--code);border:1px solid var(--line);border-radius:8px;padding:1rem 1.2rem;overflow-x:auto}
-code{font-family:var(--mono);font-size:.9em;background:var(--code);padding:.1em .35em;border-radius:3px}
-pre code{background:none;padding:0}
-ol.rules{list-style:none;counter-reset:r;padding:0;margin:0;display:grid;gap:.6rem}
-ol.rules li{counter-increment:r;display:grid;grid-template-columns:2.4rem 1fr;gap:.6rem;padding:.9rem 1rem;background:var(--surface);border:1px solid var(--line);border-radius:8px}
-ol.rules li::before{content:counter(r);font-family:var(--mono);color:var(--accent);font-weight:500;font-size:1.05rem;padding-top:.05rem}
-ol.rules b{font-weight:600}
-.loop{font-family:var(--mono);font-size:.8rem;line-height:1.45;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:1rem 1.2rem;overflow-x:auto;color:var(--ink2)}
-.loop b{color:var(--accent);font-weight:500}
-.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:1rem}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:1rem 1.2rem}
-.card h3{font-family:var(--serif);font-size:1.15rem;margin:0 0 .4rem}
-.card p{font-size:.95rem;color:var(--ink2);margin:.3rem 0}
-footer{margin-top:4rem;padding-top:1.2rem;border-top:1px solid var(--line);font-size:.9rem;color:var(--muted)}
-</style>
+<title>PowerFlow: say it roughly, get it proven</title>
+<meta name="description" content="A Claude Code plugin that turns a rough request into a working prompt, a requirements table and a proven result, and learns from your corrections what to ask and what to assume.">
+<link rel="canonical" href="https://cynacons.github.io/PowerFlow/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="PowerFlow: say it roughly, get it proven">
+<meta property="og:url" content="https://cynacons.github.io/PowerFlow/">
+<meta name="theme-color" content="#f6f8f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1214" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="family/marks/flow.svg" type="image/svg+xml">
+<link rel="preload" href="family/fonts/recursive-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="family/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="family/power.css">
+<link rel="stylesheet" href="flow.css">
+<script>try{var t=localStorage.getItem('power-tools-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<script src="family/power.js" defer></script>
 </head>
 <body>
-<div class="wrap">
-<header>
-  <div class="kicker">CynaCons / PowerFlow</div>
-  <h1>One skill for building software with agents.</h1>
-  <p class="lead">PRD once. PLAN.md through powerplan. SRS rows before code. Close the loop before "done". Workers through PowerSpawn. Written once, so no project re-specifies it.</p>
-  <div class="links">
-    <a href="https://github.com/CynaCons/PowerFlow">GitHub</a>
-    <a href="https://github.com/CynaCons/PowerFlow/blob/main/skills/powerflow/SKILL.md">The skill — the method, section by section</a>
-    <a href="https://github.com/CynaCons/PowerFlow/blob/main/DECISIONS.md">Decisions D1–D15</a>
-    <a href="https://github.com/CynaCons/powerplan">powerplan</a>
-    <a href="https://github.com/CynaCons/PowerSpawn">PowerSpawn</a>
+<a class="pt-skip" href="#main">Skip to content</a>
+<div data-pt-familybar></div>
+<header class="pt-header"><div class="pt-wrap">
+  <a class="pt-brand" href="./"><span class="pt-mark" data-m="flow"></span>PowerFlow</a>
+  <nav class="pt-nav" aria-label="PowerFlow"><a href="#engine">The engine</a><a href="#requirements">Requirements</a><a href="#proof">Proof</a><a href="#learning">Learning</a><a href="#install">Install</a><a href="#questions">Questions</a></nav>
+  <div class="pt-header-actions"><a class="pt-btn pt-btn-quiet pt-btn-sm pt-btn-gh" href="https://github.com/CynaCons/PowerFlow"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a><a class="pt-btn pt-btn-sm" href="#install">Install</a></div>
+</div></header>
+<main id="main">
+
+<section class="pt-hero"><div class="pt-wrap">
+  <div class="pt-hero-title"><h1 class="pt-display">Say it roughly. <em>Get it proven.</em></h1></div>
+  <div class="pt-hero-copy">
+    <p class="pt-lede">PowerFlow is a Claude Code plugin. You talk to one coordinator, in whatever words come out. It works out what you mean, writes the prompt it would have liked to get, and comes back with a result that was checked. When you correct it, it remembers what to ask next time.</p>
+    <p class="pf-actions"><a class="pt-btn" href="#install">Install the plugin</a> <a class="pt-link" href="https://github.com/CynaCons/PowerFlow/blob/main/docs/DESIGN.md">How it works in detail</a></p>
   </div>
-</header>
-
-<h2>The loop</h2>
-<div class="loop"><pre style="margin:0;background:none;border:0;padding:0"><b>PRD.md</b> (once) ──▶ <b>docs/srs/</b> rows (before code) ──▶ <b>PLAN.md</b> (powerplan writes it)
-                                                             │
-     each iteration:  plan/docs ─▶ implement ─▶ <b>verify</b> ─▶ release
-                ▲                                           │
-                └── new idea → new task · owner report → failing test first ◀┘
-
-  every session:    <b>show_miniplan</b> first · status update last
-  every major turn: ends with the <b>miniplan</b> — the console shows the state when you come back
-  workers:          PowerSpawn spawns them with the whole brief; the coordinator verifies, commits, then ticks</pre></div>
-
-<h2>The ten rules</h2>
-<ol class="rules">
-  <li><span><b>PRD once.</b> Iterate it with the agent at the start; rewrite only on a declared change of direction.</span></li>
-  <li><span><b>PLAN.md is the backbone</b>, written only by powerplan: iterations, checkboxes, a smoke task last, a header that cannot go stale.</span></li>
-  <li><span><b>Miniplan first, last, and at the end of every major turn.</b> The plan is the session's memory; the conversation is not.</span></li>
-  <li><span><b>Register work before doing it.</b> Tick only with evidence — a test count, a commit, an artifact path.</span></li>
-  <li><span><b>SRS rows before code.</b> <code>SRS-&lt;FEAT&gt;-NNN</code>, one testable shall per row, never reused.</span></li>
-  <li><span><b>Close the loop before "done".</b> Tests once, the app launches with a clean console, look at the UI you changed.</span></li>
-  <li><span><b>Owner reports:</b> quote the owner, failing test first on the reported platform, the owner ticks.</span></li>
-  <li><span><b>Short AGENTS.md, CLAUDE.md a shim,</b> a memory when you hit a landmine.</span></li>
-  <li><span><b>Workers get the whole brief</b> — goal + gate, context, allowed paths, done-when, report shape. The coordinator verifies, commits, then ticks.</span></li>
-  <li><span><b>Release is a checklist</b>, never from an open iteration; check whether CI already picked up the tag before dispatching it.</span></li>
-</ol>
-
-<h2>Two tools</h2>
-<div class="two">
-  <div class="card">
-    <h3>powerplan</h3>
-    <p>The single writer of PLAN.md — an MCP server with a human-language API: <code>show_miniplan</code>, <code>add_tasks</code>, <code>complete_task</code>, <code>close_iteration</code>, <code>check_plan</code>. Tolerant reader, surgical writer, optional <code>[agent: id]</code> tags.</p>
-    <p><code>uvx powerplan-mcp</code> · <a href="https://github.com/CynaCons/powerplan">repo</a></p>
+  <div class="pt-hero-figure">
+    <ol class="pf-journey" aria-label="One request, from your words to the answer">
+      <li><h2>You say</h2><p class="pf-said">“so I need to get the invoices over to my bookkeeper, she uses Excel, some kind of export, you know, and it shouldn’t break when a customer has a comma in the name, that happened before”</p></li>
+      <li><h2>It works from</h2><p>Add <code>export.py</code> with <code>write(invoices, path)</code>. UTF-8 with BOM, semicolon, one header row. Quote what needs quoting.</p>
+        <p class="pf-sub">Assumed</p><ul><li>CSV with semicolons, because Excel here expects them</li><li>The file is called <code>invoices.csv</code></li><li>All invoices, no date filter yet</li></ul></li>
+      <li><h2>You get back</h2><ul class="pf-card"><li>A name with a comma stays in one cell. <span>Exported “Miller, Sons” and read it back.</span></li><li class="open"><b>Still open:</b> it opens in Excel. <span>No Excel on this machine, checked the separator instead.</span></li></ul><p class="pf-sub">Proof</p><p>5 tests pass, 4 of 4 requirements verified</p><p class="pf-sub">Found on the way</p><p>Negative quantities are accepted. Now in the plan.</p></li>
+    </ol>
+    <p class="pt-small">A made-up invoice project, run through the real engine by a script. Texts shortened.</p>
   </div>
-  <div class="card">
-    <h3>PowerSpawn</h3>
-    <p>Spawn Claude, Codex, Copilot, Grok, Gemini and Mistral workers from one coordinator; every spawn and result logged deterministically to <code>IAC.md</code>. Distribute work across your subscriptions; keep the coordinator's context lean.</p>
-    <p>Persistent role agents, an ask-coordinator channel and an advisor panel are next. · <a href="https://github.com/CynaCons/PowerSpawn">repo</a></p>
+</div></section>
+
+<section class="pt-section" id="engine"><div class="pt-wrap">
+  <div class="pt-section-head"><h2 class="pt-display">Two loops around a fixed core.</h2>
+  <p class="pt-lede">One loop carries each request to a proven result. The other turns the difference between what was expected and what happened into something it knows next time.</p></div>
+  <figure class="pf-loops" role="img" aria-label="Request loop: your words, prompt, plan, requirements, build, proof, look at it, answer. Learning loop: your correction or a surprise becomes a lesson, sleep thins the lessons out, reflexes and tested skills stay, and they shape the next request. Both run on a core of hooks, checks and limits that they do not change.">
+    <div class="loop"><b>Request</b><ol><li>words</li><li>prompt</li><li>plan</li><li>requirements</li><li>build</li><li>proof</li><li>look at it</li><li>answer</li></ol></div>
+    <div class="loop learn"><b>Learning</b><ol><li>correction or surprise</li><li>lesson</li><li>sleep</li><li>reflex or tested skill</li><li>next request</li></ol></div>
+    <div class="core"><b>Core</b><span>hooks</span><span>checks it runs itself</span><span>limits</span><span>records you can undo</span></div>
+  </figure>
+  <div class="pt-grid pt-grid-3 pf-cards">
+    <div class="pt-card"><h3>You hear it early</h3><p>Before a feature is built you get up to five lines: what was understood, what is assumed. The work goes on meanwhile. A wrong reading takes you seconds to spot.</p></div>
+    <div class="pt-card"><h3>One agent or several</h3><p>The coordinator can do all of it alone: understand, write the prompt, follow it. For parts that don’t overlap it briefs workers, natively or through PowerSpawn on other providers.</p></div>
+    <div class="pt-card"><h3>Every turn ends clean</h3><p>Files changed but the plan did not? A hook sends the agent back, once. The plan stays true without you asking for it.</p></div>
   </div>
-</div>
+  <div class="pf-scroll"><table class="pt-table"><thead><tr><th>Size</th><th>When</th><th>What it takes</th></tr></thead><tbody>
+    <tr><td>Small</td><td>A fix in up to three files</td><td>Two short sections, a plan task, one proof</td></tr>
+    <tr><td>Feature</td><td>New behaviour</td><td>Also a requirements table, tests that fail without the change, and a real look at each result</td></tr>
+    <tr><td>Large</td><td>Risky or hard to undo</td><td>Also research, a design talked through with a second agent, and an independent review</td></tr>
+  </tbody></table></div>
+</div></section>
 
-<h2>Install</h2>
-<pre><code>claude plugin marketplace add CynaCons/PowerFlow
-claude plugin install powerflow@powerflow      # user scope: every project, every session
-pip install powerplan-mcp                      # the plugin registers powerplan as `python -m powerplan`</code></pre>
-<p>Restart Claude Code. In a new directory say <em>"start a new project"</em>; in an existing repo, <em>"audit this repo against PowerFlow"</em>. Then the daily verbs: <em>where are we</em>, <em>start the next slice</em>, <em>verify</em>, <em>bug: …</em>, <em>spawn workers for this</em>, <em>release</em>.</p>
+<section class="pt-section pt-section-alt" id="requirements"><div class="pt-wrap">
+  <div class="pt-section-head"><h2 class="pt-display">A requirements table that fills in its own evidence.</h2>
+  <p class="pt-lede">Nine columns after Automotive SPICE. One testable “shall” per row, with a number instead of “fast”. It is a Markdown file in your repository. The engine sends back vague, doubled or unsourced rows, and writes the Evidence column from the test results.</p></div>
+  <figure class="pt-frame"><figcaption><span>docs/srs/SRS-export.md, shown by flow page</span><span class="pt-badge">from the demo project</span></figcaption><img class="pt-light-only" loading="lazy" src="img/req-light.webp" alt="Requirements table with four rows for a CSV export: ID, requirement, type, source, priority, verification criterion, method, status, and evidence naming the passed test" width="2280" height="1104"><img class="pt-dark-only" loading="lazy" src="img/req-dark.webp" alt="" width="2280" height="1104"></figure>
+  <p class="pt-small">ASPICE-like: it carries what SWE.1 asks of software requirements. It is not evidence of conformity.</p>
+</div></section>
 
-<h2>What you get in a new project</h2>
-<pre><code>PRD.md                     skeleton, filled once with you
-AGENTS.md · CLAUDE.md      ~40 lines + a shim
-docs/srs/README.md         which file owns which requirement tag
-docs/agents/memories/      one dated fact per heading
-.mcp.json                  powerplan
-PLAN.md                    created through powerplan — v0.1.0 with its smoke task, never copied</code></pre>
+<section class="pt-section" id="proof"><div class="pt-wrap pt-split">
+  <div><div class="pt-section-head"><h2 class="pt-display">“Done” is something it has to earn.</h2></div>
+  <ul class="pt-ticks">
+    <li><b>Run, not claimed.</b> The engine runs your checks itself and ties the result to the exact code. Change a line and it no longer counts.</li>
+    <li><b>Turned around.</b> New tests also run on the code from before. A test that passes there proves nothing, and the request can’t close with it.</li>
+    <li><b>Looked at.</b> Green tests are often green against fakes. Each promised result is also tried for real. If nobody could, you are told it is still open.</li>
+    <li><b>Reviewed from your words.</b> For large work, a fresh agent gets your own words and the change, not the builder’s summary.</li>
+  </ul></div>
+  <figure class="pt-frame"><figcaption><span>One request, behind the scenes</span><span class="pt-badge">from the demo project</span></figcaption><img class="pt-light-only" loading="lazy" src="img/request-light.webp" alt="The page of one request: the closing card with an open point, the original words, assumptions, done-when lines, the working prompt and the proof" width="1320" height="2364"><img class="pt-dark-only" loading="lazy" src="img/request-dark.webp" alt="" width="1320" height="2364"></figure>
+</div></section>
 
-<footer>Distilled from eleven repositories by the same author, 2026-09-18 → 19. Lean since 0.3.0: one skill, one page, essentials only. MIT.</footer>
-</div>
+<section class="pt-section pt-section-alt" id="learning"><div class="pt-wrap">
+  <div class="pt-section-head"><h2 class="pt-display">It learns what to ask you.</h2>
+  <p class="pt-lede">Each assumption has a kind, such as naming or scope. When you overturn one, it is counted. Often wrong about names: next time it asks. Never wrong about scope: it assumes and tells you. If you never reacted, that counts for nothing. Silence is not agreement.</p></div>
+  <div class="pt-grid pt-grid-2">
+  <figure class="pt-frame"><figcaption><span>What it asks, what it assumes</span><span class="pt-badge">from the demo project</span></figcaption><img class="pt-light-only" loading="lazy" src="img/ask-light.webp" alt="Table of assumption kinds: format, naming and scope, how many the user judged and how many were overturned. Naming was wrong 2 of 4 times." width="1320" height="550"><img class="pt-dark-only" loading="lazy" src="img/ask-dark.webp" alt="" width="1320" height="550"></figure>
+  <figure class="pt-frame"><figcaption><span>What it learned</span><span class="pt-badge">from the demo project</span></figcaption><img class="pt-light-only" loading="lazy" src="img/learn-light.webp" alt="A lesson about file names, a reflex against print in the code, and four changes with the command that undoes each" width="1320" height="1108"><img class="pt-dark-only" loading="lazy" src="img/learn-dark.webp" alt="" width="1320" height="1108"></figure>
+  </div>
+  <div class="pt-grid pt-grid-3 pf-cards">
+    <div class="pt-card"><h3>Reflexes</h3><p>If a pattern can catch the mistake, the correction becomes a check that runs at the end of every turn. Nothing to remember, so nothing to forget.</p></div>
+    <div class="pt-card"><h3>Sleep</h3><p>Every ten requests, guesses that nothing confirmed get weaker and fall silent. What you said yourself is never touched. No file is rewritten as a whole.</p></div>
+    <div class="pt-card"><h3>Exams</h3><p>A changed project skill sits an exam: your past requests, on the code from before them, judged by the tests written for them. It is installed only if it does clearly better.</p></div>
+    <div class="pt-card"><h3>It measures its own checks</h3><p>For each check that stopped a request, it records whether the code changed after it. A check that never helps becomes visible.</p></div>
+    <div class="pt-card"><h3>A scout</h3><p><code>/powerflow:scout</code> reads what providers and papers found since last time and brings back at most five proposals, each with its source.</p></div>
+    <div class="pt-card"><h3>Undo</h3><p>Everything it learns is a small change with its own undo. The rules it runs on change only with a release.</p></div>
+  </div>
+  <p>Some of this rests on published results, some is a bet. <a class="pt-link" href="https://github.com/CynaCons/PowerFlow/blob/main/docs/DESIGN.md#what-is-borrowed-from-where">Which is which, with sources</a></p>
+</div></section>
+
+<section class="pt-section" id="install"><div class="pt-wrap pt-split">
+  <div><div class="pt-section-head"><h2 class="pt-display">Install it, switch it on per project.</h2>
+  <p class="pt-lede">Nothing happens in a project until you say so. It needs Python 3.10 or newer, git, and PowerPlan for the plan.</p></div>
+  <p>Then just talk. “The export breaks on commas, and it’s slow, have a look.” Useful to know:</p>
+  <div class="pf-scroll"><table class="pt-table"><tbody>
+    <tr><td><code>/powerflow:trace</code></td><td>What happened behind the scenes, as text or one HTML page</td></tr>
+    <tr><td><code>/powerflow:improve</code></td><td>What it learned, tidied up, or taken back</td></tr>
+    <tr><td><code>/powerflow:scout</code></td><td>A round through news and papers</td></tr>
+  </tbody></table></div></div>
+  <figure class="pt-frame"><figcaption><span>terminal</span><span class="pt-badge">Claude Code</span></figcaption><pre class="pt-code"><b>claude plugin marketplace add</b> CynaCons/PowerFlow
+<b>claude plugin install</b> powerflow@powerflow
+<b>pip install</b> powerplan-mcp
+
+<span class="c"># then, in your project, tell Claude:</span>
+<span class="s">"set up PowerFlow here"</span></pre></figure>
+</div></section>
+
+<section class="pt-section pt-section-alt" id="questions"><div class="pt-wrap">
+  <div class="pt-section-head"><h2 class="pt-display">Questions</h2></div>
+  <div class="pt-faq">
+    <details><summary>Where do my words go?</summary><p>Into <code>.powerflow/local/</code> on your machine, ignored by git. The committed history holds numbers only, and a commit that contains eight of your words in a row is refused.</p></details>
+    <details><summary>Does it work without Claude Code?</summary><p>The hooks run in Claude Code. Any agent with a terminal can use the <code>flow</code> command. Codex reads the same hook format, but that has not been tried.</p></details>
+    <details><summary>What does it cost?</summary><p>Under 1,600 characters of skill descriptions in every session, and at most 6,000 characters when a session starts in a project that uses it. The engine itself calls no model. Skill exams do start agent runs, so they say how many and wait for your yes.</p></details>
+    <details><summary>Can an agent get around it?</summary><p>One with a shell can. It is built against carelessness, not against an attacker.</p></details>
+    <details><summary>Has it been proven to work better?</summary><p>Not yet by numbers. It was built with itself from 0.4 on, and used for one feature of PowerSpawn so far. Its hooks ran in Claude Code with scripted model replies. The history it keeps is there to answer this question honestly later.</p></details>
+  </div>
+</div></section>
+
+<div data-pt-family="family/"></div>
+</main>
+<footer class="pt-footer"><div class="pt-wrap">
+  <div><a class="pt-brand" href="./"><span class="pt-mark" data-m="flow"></span>PowerFlow</a><p>Say it roughly, get it proven.</p><p>MIT licensed. Part of the Power tools.</p></div>
+  <div><h4>PowerFlow</h4><ul><li><a href="https://github.com/CynaCons/PowerFlow">GitHub</a></li><li><a href="https://github.com/CynaCons/PowerFlow/blob/main/docs/DESIGN.md">How it works</a></li><li><a href="https://github.com/CynaCons/PowerFlow/tree/main/docs/srs">Its own requirements</a></li><li><a href="https://github.com/CynaCons/PowerFlow/blob/main/CHANGELOG.md">Changes</a></li></ul></div>
+  <div><h4>Help</h4><ul><li><a href="https://github.com/CynaCons/PowerFlow/issues">Report a problem</a></li></ul></div>
+  <div><h4>Power tools</h4><ul><li><a href="https://cynacons.github.io/PowerFlow/">PowerFlow</a></li><li><a href="https://cynacons.github.io/powerplan/">PowerPlan</a></li><li><a href="https://cynacons.github.io/PowerBoard/">PowerBoard</a></li><li><a href="https://powerspawn.com/">PowerSpawn</a></li><li><a href="https://cynacons.github.io/PowerChannel/">PowerChannel</a></li><li><a href="https://cynacons.github.io/PowerScroll/">PowerScroll</a></li><li><a href="https://cynacons.github.io/powerroadmap/">PowerRoadmap</a></li><li><a href="https://cynacons.github.io/PowerConsensus/">PowerConsensus</a></li><li><a href="https://cynacons.github.io/PowerGit/">PowerGit</a></li></ul></div>
+</div></footer>
 </body>
 </html>

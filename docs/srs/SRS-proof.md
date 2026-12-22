@@ -14,6 +14,7 @@ How the engine decides that something is done.
 | SRS-PROOF-008 | A requirement that a test can't verify shall accept a recorded observation instead. | functional | INT-5f9d | should | An Analysis row counts as verified after `flow proof --req` with a note | Test | agreed | passed: test_srs_proof_008_observations_count_for_other_methods |
 | SRS-PROOF-009 | The engine shall report tests that name a requirement which does not exist. | functional | INT-5f9d | should | A test for SRS-IO-999 is listed as a problem | Test | agreed | passed: test_srs_proof_009_stray_ids_are_reported |
 | SRS-PROOF-010 | A partial proof shall not count for closing. | functional | INT-5f9d | must | After `flow proof lint` with two checks configured, closing is refused | Test | agreed | passed: test_srs_proof_010_partial_proofs_do_not_close |
+| SRS-PROOF-011 | Tests that already failed before a request shall not block closing it. | functional | INT-0d27cc | must | With one old red test closing works and the card names it, with a new red test it is refused | Test | agreed | passed: test_srs_proof_011_old_failures_do_not_block |
 
 ## Analysis
 

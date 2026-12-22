@@ -336,3 +336,16 @@ def test_srs_proof_004_another_branch_is_no_baseline(repo):
     repo.flow("proof")
     repo.git("checkout", "-q", "main")
     assert "closed" in repo.close_small()
+
+
+def test_srs_proof_011_old_failures_do_not_block(repo):
+    repo.write("tests/test_old.py", "def test_flaky_old_thing():\n    assert 0\n")
+    repo.flow("proof", ok=False)
+    repo.open()
+    repo.write("app.py", "x = 0\n")  # breaks test_x too
+    repo.flow("proof", ok=False)
+    assert "last proof failed" in repo.flow("close", ok=False)
+    repo.write("app.py", "x = 3\n")
+    repo.flow("proof", ok=False)
+    out = repo.flow("close")
+    assert "failed before and still fails" in out and "test_flaky_old_thing" in out

@@ -6,7 +6,7 @@ import re
 import learning
 import proof
 import requirements as req
-from core import (Project, Refusal, heard, ledger, load_session, log, matches, new_id, now, read_json, save_session,
+from core import (Project, Refusal, heard, ledger, load_session, log, marks, matches, new_id, now, read_json, save_session,
                   write, write_json)
 
 SIZES = {"S": "small", "M": "a feature", "L": "large or risky"}
@@ -65,6 +65,8 @@ def current(project: Project, session: str) -> dict:
 def attach(project: Project, session: str, request: str | None) -> None:
     state = load_session(session)
     state.setdefault("requests", {})[str(project.root)] = request
+    if request and state.get("turn", {}).get("running"):  # opened in the middle of a turn, maybe in another project
+        state["turn"].setdefault("marks", {}).setdefault(str(project.root), marks(project))
     save_session(session, state)
 
 
@@ -77,8 +79,9 @@ def need(project: Project, session: str, request: str = "") -> dict:
     return meta
 
 
-def check_body(text: str) -> None:
-    missing = [s for s in SECTIONS if not section(text, s)]
+def check_body(text: str, size: str) -> None:
+    needed = SECTIONS[3:] if size == "S" else SECTIONS
+    missing = [s for s in needed if not section(text, s)]
     if re.search(r"^##[ \t]+Their words[ \t]*$", text, flags=re.M):
         raise Refusal("Leave out the heading '## Their words'. The engine adds the user's messages itself.")
     if missing:
@@ -102,14 +105,14 @@ def open_request(project: Project, session: str, title: str, text: str, *, size:
     busy = current(project, session)
     if busy:
         raise Refusal(f"{busy['id']} is still open in this session. Close it, or set it aside with flow park.")
-    check_body(text)
+    check_body(text, size)
     request = new_id("INT")
     judged(project, session)
     said = new_words(project, session)
     meta = {"id": request, "title": title, "state": "open", "size": size, "crew": crew, "builder": builder or crew,
             "opened": now(), "heard": now(), "session": session, "files": [f.strip() for f in files.split(",") if f.strip()], "p": p,
             "base": project.snapshot(f"{request}/start"), "checks": project.config["checks"], "reviews": [], "tests_before": proof.baseline(project),
-            "mark": project.fingerprint()}
+            "mark": project.fingerprint(), "red_before": proof.baseline_red(project)}
     write(folder(project) / f"{request}.md", f"# {request}: {title}\n\n{text.strip()}\n\n## Their words\n"
           + ("\n\n".join("> " + w.replace("\n", "\n> ") for w in said) or "(not captured)") + "\n")
     save(project, meta)
@@ -124,7 +127,7 @@ def new_words_kept(project: Project, meta: dict) -> bool:
 
 def amend(project: Project, session: str, meta: dict, text: str) -> None:
     """New words changed the task. The prediction stays: it was made before the work."""
-    check_body(text)
+    check_body(text, meta["size"])
     old = body(project, meta["id"])
     their = old[old.index("## Their words"):]
     more = [r["words"] for r in heard(project, session) if r["session"] == session and r["at"] > meta.get("heard", meta["opened"])]
@@ -184,7 +187,7 @@ def card(project: Project, meta: dict) -> str:
     rows = [r for r in req.rows(project) if r.live and r.source and meta["id"] in r.source]
     req.link(rows, proof.tests_of(done[-1] if done else {}))
     good = sum(req.verified(r, proof.notes(project)) for r in rows)
-    facts = [f"{proof.count(done[-1])} tests pass" if done and done[-1]["ok"] else "not proven"]
+    facts = [f"{proof.count(done[-1])} tests pass" if done and (done[-1]["ok"] or old_failures(project, meta, done[-1])) else "not proven"]
     if rows:
         facts.append(f"{good} of {len(rows)} requirements verified")
     if meta["reviews"]:
@@ -320,7 +323,7 @@ def blockers(project: Project, meta: dict, fewer: str = "") -> list[tuple[str, s
     elif last["moved"]:
         out.append(("proof", f"The project changed while the checks ran ({', '.join(last['moved'][:3])}), so the proof is about neither version. "
                    "If the checks write that file, add it to .gitignore. Then run flow proof again."))
-    elif not last["ok"]:
+    elif not last["ok"] and not old_failures(project, meta, last):
         out.append(("proof", "The last proof failed. Fix the first error, then run flow proof once."))
     elif last["fingerprint"] != mark:
         out.append(("proof", "The code changed after the last proof, so it no longer counts. Run flow proof."))
@@ -383,7 +386,8 @@ def close(project: Project, session: str, meta: dict, fewer: str = "", there: st
     files = list(changed)
     if not stop and meta["size"] in "ML" and project.is_git and source_changed(project, files) and not untried:
         stop = [("old code", s) for s in tests_that_prove_nothing(project, meta, files, there)]
-        meta["exam"] = not stop
+        meta["exam"] = not stop and any(proof.runnable(project, f) for f in files) and any(
+            r.method.lower() == "test" for r in req.rows(project) if r.live and r.source and meta["id"] in r.source)
     if stop:
         for gate, _ in stop:
             meta.setdefault("stops", {}).setdefault(gate, project.fingerprint())
@@ -394,7 +398,10 @@ def close(project: Project, session: str, meta: dict, fewer: str = "", there: st
     last = [p for p in proof.proofs(project, meta["id"]) if p["complete"]][-1]
     final = project.snapshot(f"{meta['id']}/end")
     meta.update(state="closed", closed=now(), surprise=score, why=why, end=final, proof=last["id"],
-                reasons={k: v for k, v in {"fewer tests": fewer, "already there": there, "not tried on the old code": untried}.items() if v})
+                reasons={k: v for k, v in {"fewer tests": fewer, "already there": there, "not tried on the old code": untried,
+                         "failed before and still fails": ", ".join(old_failures(project, meta, last)[:5]),
+                         "checks": "the commands in config.json changed during this request" if meta["checks"] != project.config["checks"] else ""
+                         }.items() if v})
     save(project, meta)
     rows = [r.id for r in req.rows(project) if r.source and meta["id"] in r.source]
     # Committed, so it survives a throwaway machine. No words and no title in it.
@@ -412,6 +419,21 @@ def close(project: Project, session: str, meta: dict, fewer: str = "", there: st
     if learning.sleep_due(project):
         meta["slept"] = learning.sleep(project, session)
     return meta
+
+
+def old_failures(project: Project, meta: dict, last: dict) -> list[str]:
+    """The tests that fail, when all of them failed before this request began and nothing else is wrong."""
+    if last["ok"] or last["moved"] or last["reflexes"]:
+        return []
+    before = set(meta.get("red_before", []))
+    for p in proof.proofs(project, meta["id"]):
+        if p["complete"] and p["fingerprint"] == meta.get("mark"):
+            before |= set(proof.red(p))
+    for result in last["results"]:
+        failed = proof.red({"results": [result]})
+        if result["exit"] and (not failed or not set(failed) <= before):
+            return []
+    return proof.red(last)
 
 
 WAIVED = {"lost tests": "fewer tests", "old code": "already there"}
@@ -450,7 +472,8 @@ def overturn(project: Project, session: str, meta: dict, number: int) -> str:
 def judged(project: Project, session: str) -> None:
     """Silence is not agreement: a closed request counts only once the user has said something after it."""
     for past in learning.history(project)[:5]:
-        if not past.get("judged") and any(r["at"] > past["closed"] for r in heard(project, session)):
+        if not past.get("judged") and (whose := read_json(folder(project) / f"{past['id']}.json", {}).get("session")) and any(
+                r["at"] > past["closed"] and r["session"] == whose for r in heard(project, session)):
             write_json(project.home / "history" / f"{past['id']}.json", {**past, "judged": True})
 
 

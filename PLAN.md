@@ -130,17 +130,17 @@ a version, so it cannot go stale. Verify: `python scripts/check.py` (plan lint
 - [x] Done-when lines looked at for real, closing card, side findings, worker briefs, work across repositories [agent: claude-opus-5.6]
 - [x] docs/srs: 8 more requirements, each with a test; skill, crew reference, DESIGN, CHANGELOG [agent: claude-opus-5.6]
 
-### v0.6.0 — Sleep and reflexes (current) (ACTIVE)
+### v0.6.0 — Sleep and reflexes (COMPLETE)
 **Goal:** What it learns stays small, true and reversible.
 - [x] improve skill: lessons, reflexes, sleep, undo [agent: claude-opus-5.6]
 - [x] Smoke test: python scripts/check.py [agent: claude-opus-5.6]
 - [x] Corrections counted per kind of assumption, checks measured (flow gates), guesses fall silent, style for every project [agent: claude-opus-5.6]
 - [x] docs/srs: 5 more requirements, each with a test; D21, DESIGN, CHANGELOG [agent: claude-opus-5.6]
 
-### v0.7.0 — Tested evolution and the scout
+### v0.7.0 — Tested evolution and the scout (current) (ACTIVE)
 **Goal:** A skill change is installed only after it does better on past requests.
-- [ ] flow try: replay past requests with and without the change
-- [ ] scout skill: sourced proposals from providers and papers
+- [x] flow try: replay past requests with and without the change [agent: claude-opus-5.6]
+- [x] scout skill: sourced proposals from providers and papers [agent: claude-opus-5.6]
 - [ ] Rubber duck round 3, README, website, family pages
 - [ ] Smoke test: python scripts/check.py
 

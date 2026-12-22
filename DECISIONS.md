@@ -127,7 +127,7 @@ work needs a plan task and a proof and nothing else, and a person needs no
 command to use it. Reopen if small work feels heavier than before.
 
 ## D18 — The engine can't edit its own judge · 2026-12-22
-Hooks, checks, limits and thresholds change only with a release. Lessons,
+Hooks, limits and thresholds change only with a release. A project's check commands are its own; changing them during a request is shown on the card. Lessons,
 reflexes and project skills change by themselves, in small steps, each with an
 undo. Reported self-improving agents weakened the check they were measured
 by. Reopen with evidence that a wider scope is safe.

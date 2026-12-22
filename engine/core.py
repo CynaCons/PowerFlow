@@ -206,6 +206,16 @@ class Project:
         return matches(name, self.config["tests"])
 
 
+def plan_mark(project: Project) -> str:
+    return hashlib.sha256(project.plan.read_bytes()).hexdigest() if project.plan.is_file() else ""
+
+
+def marks(project: Project) -> dict:
+    """Where a project stands, to see at the end of a turn what happened to it."""
+    return {"mark": project.fingerprint(), "plan": plan_mark(project),
+            "head": git(project.root, "rev-parse", "HEAD", check=False) if project.is_git else ""}
+
+
 # --- files -----------------------------------------------------------------
 
 def digest(content: dict[str, str]) -> str:
@@ -342,6 +352,12 @@ def guess_checks(root: Path) -> dict:
     if "vitest" in uses:
         run = "npx vitest run --reporter=default --reporter=junit --outputFile.junit={junit}"
         return {"test": {"run": run, "only": run + " {tests}"}}
+    if "jest" in uses:
+        run = "npx jest --ci"
+        if "jest-junit" not in uses:
+            return {"test": {"run": run}}
+        run += " --reporters=default --reporters=jest-junit"
+        return {"test": {"run": run, "only": run + " {tests}", "env": {"JEST_JUNIT_OUTPUT_FILE": "{junit}"}}}
     if "@playwright/test" in uses:
         run = "npx playwright test --reporter=line,junit"
         return {"test": {"run": run, "only": run + " {tests}", "env": {"PLAYWRIGHT_JUNIT_OUTPUT_NAME": "{junit}"}}}
@@ -351,6 +367,8 @@ def guess_checks(root: Path) -> dict:
     if "node --test" in package.get("scripts", {}).get("test", ""):
         run = "node --test --test-reporter=junit --test-reporter-destination={junit}"
         return {"test": {"run": run, "only": run + " {tests}"}}
+    if package.get("scripts", {}).get("test"):
+        return {"test": {"run": "npm test"}}
     return {}
 
 

@@ -1,9 +1,12 @@
-import json
+import os
+import signal
+import subprocess
 import sys
+import time
 
 import pytest
 
-from conftest import HEAD, REQUEST
+from conftest import HEAD, REQUEST, ROOT
 
 SKILL = "---\nname: export\ndescription: How to export here.\n---\n\nWrite the file.\n"
 # A scripted agent: solves the request when the skill (if it needs one) holds the word "carefully".
@@ -103,3 +106,31 @@ def test_srs_evo_008_a_reflex_knows_the_past(repo):
     repo.write("app.py", "x = 4\n")
     out = repo.flow("harden", "No TODO", "--forbid", "TODO", "--in", "*.py", "--bad", "# TODO")
     assert "last 3 requests it would have spoken up in 2" in out
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows has no termination signal to clean up after")
+def test_srs_evo_009_a_cut_off_try_goes_on(exam):
+    exam.write(".claude/skills/export/SKILL.md", SKILL)
+    exam.rule("True")
+    folder = candidate(exam)
+    work = subprocess.Popen([sys.executable, str(ROOT / "engine/flow.py"), "try", folder, "--go"], cwd=exam.root, env=exam.env(),
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    while not (exam.log.exists() and exam.log.read_text().count("\n") >= 4):
+        time.sleep(0.1)
+    work.send_signal(signal.SIGTERM)
+    work.wait(30)
+    assert exam.git("worktree", "list").count("\n") == 1
+    out = exam.flow("try", folder, "--go", ok=False)
+    assert 0 < int(out.split(" agent runs")[0].split()[-1]) < 20
+
+
+def test_srs_evo_010_requests_without_tests_are_no_exam(repo):
+    for n in range(5):
+        request = repo.open(size="M", files="app.py")
+        repo.write("docs/srs/SRS-io.md", "# IO\n\n" + HEAD +
+                   f"| SRS-IO-00{n} | The app shall read well. | usability | {request} | must | a person reads it without a question | Review | agreed |  |\n")
+        repo.write("app.py", f"x = 1{n}\n")
+        repo.flow("proof", "--req", f"SRS-IO-00{n}", "--note", "read it aloud once, fine")
+        repo.flow("proof")
+        repo.flow("close")
+    assert "Only 0 past requests" in repo.flow("try", candidate(repo), ok=False)

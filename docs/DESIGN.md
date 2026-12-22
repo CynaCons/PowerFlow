@@ -10,10 +10,14 @@ Why it was decided: [DECISIONS.md](../DECISIONS.md).
                    ↑                                                                        │
  in between      profile, lessons, reflexes, skills  ←  sleep  ←  lesson  ←  surprise  ←────┘
  ───────────────────────────────────────────────────────────────────────────────────────────────
- fixed core      hooks, checks, limits, records. Both loops run on it. Neither can edit it.
+ fixed core      hooks, checks, limits, records. Both loops run on it. Neither edits it.
 ```
 
 ## The request
+
+**You hear it early.** Before a feature is built, you get up to five lines: what
+was understood and what is assumed. The work goes on meanwhile. A wrong reading
+takes you seconds to spot and is cheap at that point.
 
 **Your words are the source, the prompt is the build.** A hook saves each
 message word for word. The coordinator compiles them into a request: what you
@@ -24,7 +28,7 @@ resumes or its context is compacted. A newer message always wins over it.
 **The coordinator can be the worker.** `solo` is the default: one agent
 understands, writes the prompt, then follows it. `crew` hands parts to workers.
 
-**Size decides the ceremony.** Small: a plan task and a proof. Feature: also a
+**Size decides the ceremony.** Small: two short sections, a plan task and a proof. Feature: also a
 requirements table and tests. Large: also research, a design, rubber duck
 rounds and an independent review, and the engine insists on the review. A small request that grows is stopped at
 closing until its size is raised.
@@ -132,6 +136,11 @@ docs/srs/SRS-*.md         requirements tables
 
 ## Limits
 
+- The hooks and thresholds change only with a release. The project's check
+  commands in `config.json` belong to the project, so an agent can change them.
+  The closing card says when that happened during a request.
+- Tests that already failed before a request don't block it, and are named on
+  the card.
 - The hooks run in Claude Code. Codex reads the same hook format, but this has
   not been run there. Any agent can use `flow` from a terminal.
 - A person or agent with a shell can get around the engine. It is built against
