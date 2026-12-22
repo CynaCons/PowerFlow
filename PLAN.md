@@ -155,7 +155,7 @@ versions, skill and links).
 **Goal:** The engine is replaced by one skill, its templates and three briefs, and the owner prefers its answers.
 - [x] Skill, templates and briefs written; engine, hooks and commands removed [agent: claude-opus-5.6]
 - [x] README, PRD, DESIGN, AGENTS, D23, knowledge library, checks and CI [agent: claude-opus-5.6]
-- [ ] Rubber duck review
+- [x] Rubber duck review [agent: claude-opus-5.6]
 - [ ] Blind comparison on past prompts, judged by the owner
 - [ ] Website and family pages
 - [ ] Smoke test: python scripts/check.py

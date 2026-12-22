@@ -38,8 +38,8 @@ Judge from the context and the previous turns what it is time for:
 - **Act**: the intent is clear, or a wrong guess is cheap. Do it, and say what
   you assumed.
 - **Carry on alone**: they are away or want to be left out of it. Write down
-  the intent you captured, keep improving the result against it, and keep
-  track of what you decided for them.
+  the intent you captured, improve the result against it until it is met or
+  only they can take it further, and keep track of what you decided for them.
 
 No signal decides this by itself. Weigh what a wrong guess would cost them,
 what they have already answered, and whether they are around. The moment can
@@ -51,16 +51,25 @@ for them in every case.
 A plan can be nothing, a few lines in the chat, a `PLAN_<Feature>.md`, or a
 whole `PLAN.md`. `PRD.md` is for a project with a scope of its own. Large,
 long-lived or costly-to-get-wrong work can also deserve a requirements table
-and tests written as steps, each with an action and what to verify. Where the
-project uses PowerPlan or an Agent Board, keep the plan there and keep it true
-as the work moves.
+and tests written as steps, each with an action and what to verify.
+
+A written plan is there so that the user, and every agent, can see what is
+being done and what is next. Keep it true as the work moves. `PLAN.md` points
+to the feature plans. When the tools are there, write plans through PowerPlan,
+and put the work on the Agent Board so that it can be followed: PowerSpawn's
+`kickoff_plan` turns a plan's tasks into cards and workers, and keeps both in
+step.
 
 Checking follows the risk and the hurry. If they need it right now, give it to
 them right now and say what is unchecked. If they aren't there to notice
 mistakes, check more.
 
 Skeletons for these files are in `templates/`. Create only what the project
-needs, and leave existing files as they are.
+needs, and keep what existing files already say.
+
+When the user wants a project to work this way from now on, make sure its
+`AGENTS.md` tells agents to load this skill and where `knowledge/` is, and that
+its `CLAUDE.md`, if there is one, leads there.
 
 ## Work alone, with workers, or both
 
@@ -92,8 +101,8 @@ you interpret a request, and open the domains it touches. Let the domains grow
 out of the project.
 
 The best teachers are the user's corrections, their rejections, having to
-repeat themselves, and surprises in the work. When one happens, ask what you
-misunderstood, and whether knowing it would help on a different task later. If
+repeat themselves, and surprises in the work. When one happens, and when you
+finish something substantial, ask what you misunderstood or didn't know, and whether knowing it would help on a different task later. If
 so, add it. If it belongs to this moment only, let it go. What code, plans or
 git history already say doesn't need an entry.
 
