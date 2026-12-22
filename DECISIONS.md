@@ -115,3 +115,32 @@ verbatim in a code block. `show_miniplan` stays the session opener (D11).
 powerplan 0.9.0 sends this rule in its MCP instructions, so every client that
 connects to powerplan (Claude Code, Codex, Cursor) receives it without this
 skill. Reopen if the owner wants the raw text back.
+
+## D17 — PowerFlow is an engine: hooks, skills, commands and .md files · 2026-12-22 (owner)
+The owner talks to one coordinator and does not check what happens behind it,
+but can. The method becomes active: hooks enforce what must always hold, a
+small Python engine runs the checks and keeps the records, skills carry the
+know-how, and the project's own files change as it learns. This supersedes the
+"one skill" part of D15 and its limit on enforcement. What stays of D15: light
+by default. The engine is silent in a project without `.powerflow/`, small
+work needs a plan task and a proof and nothing else, and a person needs no
+command to use it. Reopen if small work feels heavier than before.
+
+## D18 — The engine can't edit its own judge · 2026-12-22
+Hooks, checks, limits and thresholds change only with a release. Lessons,
+reflexes and project skills change by themselves, in small steps, each with an
+undo. Reported self-improving agents weakened the check they were measured
+by. Reopen with evidence that a wider scope is safe.
+
+## D19 — The user's words stay on their machine · 2026-12-22
+Requests, messages and the ledger live in `.powerflow/local/`, ignored by git
+and shared by worktrees. The committed history holds numbers only. A commit
+that contains eight consecutive words of a saved message is refused. The cost:
+a throwaway machine loses the requests. Reopen when there is a private place
+to sync them to.
+
+## D20 — Requirements tables are ASPICE-like · 2026-12-22 (owner)
+Nine columns, listed in `docs/srs/README.md`, after Automotive SPICE 4.0 SWE.1.
+Rationale is no longer a column, it goes below the table when it isn't
+obvious. Evidence replaces Trace and is written by the engine. Extends D1; IDs
+stay. Reopen if an existing project needs its own columns.

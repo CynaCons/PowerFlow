@@ -109,6 +109,37 @@ a version, so it cannot go stale. Verify: `python scripts/check.py` (plan lint
 - [x] release.yml: a merge that changes the version creates the tag and GitHub release [agent: claude-opus-5.6]
 - [x] Smoke test: python scripts/check.py is green and both stamps leave no placeholder [agent: claude-opus-5.6]
 
+## v0.4 — The living engine
+> Owner, 2026-12-22: hooks, skills, commands and .md files that improve themselves, with one coordinator to talk to.
+
+### v0.4.0 — Hooks, requests, proof, requirements tables, trace (current) (ACTIVE)
+**Goal:** A rough request becomes a compiled prompt, a requirements table and a proven result, with the coordinator able to do all of it alone.
+- [ ] Rubber duck round 1 on docs/DESIGN.md; design updated with what it found
+- [ ] engine/: requests, proof on exact content, counterfactual test run, requirements tables, lessons, trace page
+- [ ] hooks/: session start, turn start, guard, worker end, turn end
+- [ ] skills flow and trace, agents reviewer, duck and builder, step-by-step test case helpers for pytest and Playwright
+- [ ] docs/srs: 48 requirements in the nine-column table, each with a test
+- [ ] Decisions D17-D20, templates, CHANGELOG, version 0.4.0
+- [ ] Smoke test: the hooks and one request run in a real Claude Code session
+
+### v0.5.0 — First real run
+**Goal:** Build PowerSpawn effort levels with PowerFlow and fix what gets in the way.
+- [ ] PowerSpawn effort levels built as a PowerFlow request with a Sonnet worker, released
+- [ ] Rubber duck round 2 on the running engine
+- [ ] Smoke test: python scripts/check.py
+
+### v0.6.0 — Sleep and reflexes
+**Goal:** What it learns stays small, true and reversible.
+- [ ] improve skill: lessons, reflexes, sleep, undo
+- [ ] Smoke test: python scripts/check.py
+
+### v0.7.0 — Tested evolution and the scout
+**Goal:** A skill change is installed only after it does better on past requests.
+- [ ] flow try: replay past requests with and without the change
+- [ ] scout skill: sourced proposals from providers and papers
+- [ ] Rubber duck round 3, README, website, family pages
+- [ ] Smoke test: python scripts/check.py
+
 ## Backlog
 - Bidirectional test ↔ requirement map generator for docs/srs/README.md
 - powerflow-audit reports the pack version a project was stamped with

@@ -3,6 +3,24 @@
 Release notes are the closed iterations of [PLAN.md](PLAN.md). The version is
 `.claude-plugin/plugin.json`; `package.json` and this file's top section match.
 
+## 0.4.0 — 2026-12-22
+
+**The living engine, part one.** Hand over a rough request and get back a
+proven result.
+
+- **Hooks** start every turn on the open request and the plan, send the agent
+  back once when files changed and the plan did not, protect the records, and
+  keep your words out of commits.
+- **Requests**: your words are compiled into a prompt that survives context
+  compaction. The coordinator can do all the work alone, or brief workers.
+- **Requirements tables**, ASPICE-like, checked by the engine, with evidence
+  written from test results.
+- **Proof** is run by the engine and tied to the exact code. New tests must
+  fail on the old code.
+- **Lessons** come from surprise and from your corrections.
+- **Trace**: everything behind a request, in the terminal or on one HTML page.
+- Off by default: nothing happens in a project until `flow init`.
+
 ## 0.3.2 — 2026-12-22
 
 **Clean base for the engine.** `stamp.py` works without the plugin installed

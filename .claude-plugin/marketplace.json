@@ -1,14 +1,14 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "powerflow",
-  "description": "PowerFlow \u2014 the methodology pack (handbook, templates, powerflow-* skills).",
+  "description": "PowerFlow, a Power tool.",
   "owner": {
     "name": "Constantin Chabirand (CynaCons)"
   },
   "plugins": [
     {
       "name": "powerflow",
-      "description": "One powerflow skill: the PRD -> SRS -> PLAN -> verify -> release loop with powerplan and PowerSpawn.",
+      "description": "From a rough request to proven work: hooks, requirements tables, checks and lessons.",
       "category": "productivity",
       "source": "./"
     }

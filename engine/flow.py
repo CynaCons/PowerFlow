@@ -1,0 +1,317 @@
+#!/usr/bin/env python3
+"""flow: the PowerFlow engine on the command line. The agent runs it, you rarely need to.
+
+A request
+  flow open "title" --size S|M|L --files GLOBS --p 0.8 [--crew solo|crew] < request.md
+  flow amend < request.md         new words changed the task
+  flow size M                     it grew
+  flow proof [CHECK ...]          run the project's checks and keep the result
+  flow proof --req ID --note ".." evidence for a row a test can't verify
+  flow req                        analyse the requirements tables, show what is verified
+  flow brief                      the brief for an independent reviewer
+  flow review FILE                a verdict from a reviewer outside this session
+  flow close                      everything checked, then closed
+  flow park | resume ID | drop "why"
+
+What it learns
+  flow correct "their words"      the user corrected you
+  flow learn "When X, do Y" [--told "their words"] [--paths GLOBS]
+  flow learn --again ID           seen a second time
+  flow harden "message" --forbid REGEX --in GLOBS --bad "example" [--lesson ID]
+  flow lessons | forget ID "why" | soften ID "why" | sleep | merge A B "text" | undo [OP]
+
+Looking
+  flow trace [ID] | page [FILE] | init
+"""
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+import learning
+import page
+import proof
+import request
+import requirements as req
+from core import Project, Refusal, current_session, log, now, write_json
+
+
+def stdin() -> str:
+    return "" if sys.stdin is None or sys.stdin.isatty() else sys.stdin.read()
+
+
+def ready(project: Project) -> None:
+    if not project.active:
+        raise Refusal("PowerFlow is not set up here. Run flow init.")
+
+
+def do_init(project, session, a):
+    fresh = project.init()
+    print(f"{'Set up' if fresh else 'Already set up'}: {project.home}")
+    checks = project.config["checks"]
+    print("Checks: " + (", ".join(f"{k} = {v['run']}" for k, v in checks.items()) if checks else
+          "none found. Add the test command to .powerflow/config.json."))
+    if fresh:
+        print("Next: fill in .powerflow/PROFILE.md with the direction, commands and conventions that would be costly to miss.")
+
+
+def do_open(project, session, a):
+    meta = request.open_request(project, session, a.title, stdin(), size=a.size, files=a.files, p=a.p, crew=a.crew, builder=a.builder)
+    print(f"{meta['id']} is open ({request.SIZES[a.size]}, {a.crew}).")
+    if a.size in "ML":
+        print(f"Requirements first: rows in {project.config['requirements']}/SRS-<feature>.md with Source {meta['id']}.\n| {' | '.join(req.COLUMNS)} |")
+
+
+def do_amend(project, session, a):
+    request.amend(project, session, request.need(project, session), stdin())
+    print("Updated.")
+
+
+def do_size(project, session, a):
+    meta = request.need(project, session)
+    if "SML".index(a.size) < "SML".index(meta["size"]):
+        raise Refusal("A request can grow, not shrink. If it was oversized, say so when you close it.")
+    meta["size"] = a.size
+    request.save(project, meta)
+    log(project, "resized", session, request=meta["id"], size=a.size)
+    print(f"{meta['id']} is now {a.size}.")
+
+
+def do_proof(project, session, a):
+    meta = request.current(project, session)
+    if a.req:
+        row = next((r for r in req.rows(project) if r.id == a.req), None)
+        if not row or row.method.lower() == "test":
+            raise Refusal(f"{a.req} is {'verified by tests: run flow proof' if row else 'not in the requirements tables'}.")
+        if len(a.note.split()) < 4:
+            raise Refusal("Say what you did and what you saw, in --note.")
+        notes = proof.notes(project)
+        notes[a.req] = {"at": now(), "note": a.note, "method": row.method, "request": meta.get("id", "")}
+        write_json(project.local / "notes.json", notes)
+        log(project, "noted", session, requirement=a.req, note=a.note)
+        found = req.rows(project)
+        req.link(found, proof.tests_of(proof.last_full(project)))
+        req.sync(project, found, notes)
+        print(f"{a.req}: recorded.")
+        return 0
+    record = proof.prove(project, session, meta.get("id", ""), a.checks or None)
+    for r in record["results"]:
+        bad = [t for t in r["tests"] if t["status"] == "failed"]
+        passed = sum(t["status"] == "passed" for t in r["tests"])
+        print(f"{r['check']}: exit {r['exit']}, {r['seconds']} s" + (f", {passed} passed, {len(bad)} failed" if r["tests"] else ""))
+        for t in bad[:10]:
+            print(f"  failed: {t['name']}")
+        if r["exit"]:
+            print("  " + r["tail"].strip().replace("\n", "\n  "))
+    for b in record["reflexes"][:10]:
+        print(f"reflex {b['id']}: {b['file']}:{b['line']}: {b['message']}")
+    print(f"{record['id']}: {'proven' if record['ok'] else 'NOT proven'}" + ("" if record["complete"] else " (some checks only, does not count for closing)"))
+    return 0 if record["ok"] else 1
+
+
+def do_req(project, session, a):
+    found = req.rows(project)
+    if not found:
+        raise Refusal(f"No requirement rows in {project.config['requirements']}. Start one with this header:\n| {' | '.join(req.COLUMNS)} |")
+    notes = proof.notes(project)
+    req.link(found, proof.tests_of(proof.last_full(project)))
+    problems = req.analyse(project, found)
+    live = [r for r in found if r.live]
+    for r in live:
+        print(f"{r.id:<16} {'verified' if req.verified(r, notes) else 'open':<9} {r.requirement[:90]}")
+    known = {r.id for r in found}
+    stray = sorted({i for t in proof.tests_of(proof.last_full(project)) for i in t["ids"]} - known)
+    if stray:
+        problems.append(f"Tests name requirements that don't exist: {', '.join(stray)}.")
+    print(f"\n{sum(req.verified(r, notes) for r in live)} of {len(live)} verified, {len(problems)} problems")
+    for p in problems:
+        print(f"- {p}")
+    return 1 if problems else 0
+
+
+def do_brief(project, session, a):
+    print(request.brief(project, request.need(project, session)))
+
+
+def do_review(project, session, a):
+    print(request.verdict(project, session, Path(a.file).read_text(encoding="utf-8"), witnessed=False, who=a.by))
+
+
+def do_close(project, session, a):
+    meta = request.need(project, session)
+    if project.config["checks"] != meta["checks"]:
+        print("Note: the checks in config.json changed during this request.")
+    meta = request.close(project, session, meta, fewer=a.fewer_tests, skip_old_code=a.already_there)
+    print(f"{meta['id']} closed. Surprise {meta['surprise']:.2f}" + (f": {'; '.join(meta['why'])}." if meta["why"] else ", as expected."))
+    limit = 0.7 if learning.requests_closed(project) <= 5 else 0.5
+    if meta["surprise"] >= limit:
+        print('Worth one lesson. What would have made this go as predicted? flow learn "When ..., ..." --paths GLOBS')
+    if meta.get("slept"):
+        show_sleep(meta["slept"])
+    print(learning.mood(project))
+
+
+def do_park(project, session, a):
+    meta = request.need(project, session)
+    request.attach(project, session, None)
+    log(project, "parked", session, request=meta["id"])
+    print(f"{meta['id']} is set aside. Come back with flow resume {meta['id']}.")
+
+
+def do_resume(project, session, a):
+    meta = request.get(project, a.id)
+    if meta["state"] != "open":
+        raise Refusal(f"{a.id} is {meta['state']}.")
+    if request.current(project, session):
+        raise Refusal("Another request is open in this session. Close or park it first.")
+    request.attach(project, session, a.id)
+    log(project, "resumed", session, request=a.id)
+    print(request.body(project, a.id))
+
+
+def do_drop(project, session, a):
+    meta = request.need(project, session)
+    request.drop(project, session, meta, a.why)
+    print(f"{meta['id']} dropped.")
+
+
+def do_correct(project, session, a):
+    if not learning.said(project, a.words):
+        raise Refusal("Those words are not in the user's saved messages. Quote at least three of them exactly.")
+    meta = request.current(project, session)
+    if meta:
+        log(project, "corrected", session, request=meta["id"], words=a.words)
+    else:  # it is about work that was already closed
+        past = next(iter(learning.history(project)), None)
+        log(project, "corrected", session, request=past["id"] if past else "", words=a.words)
+        if past:
+            write_json(project.home / "history" / f"{past['id']}.json", {**past, "surprise": max(past["surprise"], 0.8), "corrected_later": True})
+    print('Noted. If it will apply again: flow learn "When ..., ..." --told "their words". '
+          "If a pattern can catch it: flow harden.")
+
+
+def do_learn(project, session, a):
+    if not (a.text or a.again):
+        raise Refusal('flow learn "When X, do Y", or flow learn --again <id>.')
+    meta = request.current(project, session)
+    past = meta or next(iter(learning.history(project)), {})
+    lesson = learning.learn(project, session, a.text or "", told=a.told, source=past.get("id", ""), paths=a.paths, again=a.again, new=a.new)
+    if a.told and meta:
+        log(project, "corrected", session, request=meta["id"], words=a.told)
+    state = "active" if lesson["strength"] >= learning.ACTIVE else "waiting for a second sighting"
+    print(f"{lesson['id']} ({state}): {lesson['text']}")
+
+
+def do_harden(project, session, a):
+    reflex = learning.harden(project, session, a.message, a.forbid, a.where_in, a.bad, a.lesson)
+    print(f"{reflex['id']} is a reflex now. It is checked at the end of every turn that changes {reflex['in']}, and with every proof.")
+
+
+def do_lessons(project, session, a):
+    for l in learning.lessons(project):
+        print(f"{l['id']}  {'active ' if l['strength'] >= learning.ACTIVE else 'waiting'}  {l['strength']:<4} {l['kind']:<8} {l['text']}")
+    for r in learning.reflexes(project):
+        print(f"{r['id']}  reflex   in {r['in']}: {r['message']}")
+    print(learning.mood(project))
+
+
+def do_forget(project, session, a):
+    learning.forget(project, session, a.id, a.why)
+    print("Forgotten. flow undo brings it back.")
+
+
+def do_soften(project, session, a):
+    learning.soften(project, session, a.id, a.why)
+    print("Removed. flow undo brings it back.")
+
+
+def show_sleep(result):
+    print(f"Slept: {len(result['weakened'])} lessons weakened, {len(result['dropped'])} let go.")
+    for lesson, why in result["dropped"]:
+        print(f"  let go: {lesson['text']} ({why})")
+    for a, b in result["pairs"]:
+        print(f"  alike: {a['id']} \"{a['text']}\" and {b['id']} \"{b['text']}\". If they are one lesson: flow merge {a['id']} {b['id']} \"...\"")
+    if result["full"]:
+        print("  The rules the user stated fill the space by themselves. Harden or merge some.")
+
+
+def do_sleep(project, session, a):
+    show_sleep(learning.sleep(project, session))
+
+
+def do_merge(project, session, a):
+    print(learning.merge(project, session, a.first, a.second, a.text)["text"])
+
+
+def do_undo(project, session, a):
+    record = learning.undo(project, session, a.op)
+    print(f"Undid {record['id']} ({record['event']}): {', '.join(f['path'] for f in record['files'])}")
+
+
+def do_trace(project, session, a):
+    print(page.trace(project, a.id))
+
+
+def do_page(project, session, a):
+    print(page.build(project, Path(a.file) if a.file else project.local / "trace.html"))
+
+
+def parser() -> argparse.ArgumentParser:
+    top = argparse.ArgumentParser(prog="flow", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    top.add_argument("-C", dest="where", default=".", help="project folder")
+    sub = top.add_subparsers(dest="verb", required=True, metavar="COMMAND")
+
+    def verb(name, run, *args):
+        p = sub.add_parser(name)
+        p.set_defaults(run=run)
+        for names, options in args:
+            p.add_argument(*names.split(), **options)
+
+    opt = {"default": ""}
+    size = {"choices": list("SML")}
+    verb("init", do_init)
+    verb("open", do_open, ("title", {}), ("--size", {**size, "required": True}), ("--files", opt), ("--p", {"type": float, "default": 0.7}),
+         ("--crew", {"choices": ["solo", "crew"], "default": "solo"}), ("--builder", opt))
+    verb("amend", do_amend)
+    verb("size", do_size, ("size", size))
+    verb("proof", do_proof, ("checks", {"nargs": "*"}), ("--req", opt), ("--note", opt))
+    verb("req", do_req)
+    verb("brief", do_brief)
+    verb("review", do_review, ("file", {}), ("--by", {"default": "outside reviewer"}))
+    verb("close", do_close, ("--fewer-tests", opt), ("--already-there", opt))
+    verb("park", do_park)
+    verb("resume", do_resume, ("id", {}))
+    verb("drop", do_drop, ("why", {}))
+    verb("correct", do_correct, ("words", {}))
+    verb("learn", do_learn, ("text", {"nargs": "?"}), ("--told", opt), ("--paths", opt), ("--again", opt), ("--new", {"action": "store_true"}))
+    verb("harden", do_harden, ("message", {}), ("--forbid", {"required": True}), ("--in", {"dest": "where_in", "required": True}),
+         ("--bad", {"required": True}), ("--lesson", opt))
+    verb("lessons", do_lessons)
+    verb("forget", do_forget, ("id", {}), ("why", {}))
+    verb("soften", do_soften, ("id", {}), ("why", {}))
+    verb("sleep", do_sleep)
+    verb("merge", do_merge, ("first", {}), ("second", {}), ("text", {}))
+    verb("undo", do_undo, ("op", {"nargs": "?", "default": ""}))
+    verb("trace", do_trace, ("id", {"nargs": "?", "default": ""}))
+    verb("page", do_page, ("file", {"nargs": "?", "default": ""}))
+    return top
+
+
+def main() -> int:
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
+    a = parser().parse_args()
+    project = Project(a.where)
+    try:
+        if a.verb != "init":
+            ready(project)
+        return a.run(project, current_session(), a) or 0
+    except Refusal as no:
+        print(no, file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -4,7 +4,8 @@ PowerFlow verify — the one proof command. Exit 1 on any failure.
   1. powerplan check_plan is green on PLAN.md.
   2. .claude-plugin/plugin.json, package.json and the CHANGELOG top section agree on the version.
   3. The opt-in guards' tests pass (node --test extras/guards/tests).
-  4. skills/powerflow/SKILL.md has frontmatter, name `powerflow`, and stays under 300 lines (D15).
+  4. Every skill and agent has a front matter, stays short, and together they cost little in every session.
+  5. The engine tests pass (pytest tests).
 """
 
 from __future__ import annotations
@@ -49,22 +50,36 @@ def check_guard_tests() -> None:
         FAIL.append("guard tests failed")
 
 
-def check_skill() -> None:
-    text = (ROOT / "skills" / "powerflow" / "SKILL.md").read_text(encoding="utf-8")
-    fm = re.match(r"---\n(.*?)\n---\n", text, flags=re.S)
-    if not fm or not re.search(r"^name: powerflow\s*$", fm.group(1), flags=re.M):
-        FAIL.append("skills/powerflow/SKILL.md: frontmatter missing or name != powerflow")
-    lines = text.count("\n")
-    if lines > 300:
-        FAIL.append(f"skills/powerflow/SKILL.md is {lines} lines; D15 says ~300 — split by procedure, not by rule")
-    others = [p.name for p in (ROOT / "skills").iterdir() if p.is_dir() and p.name != "powerflow"]
-    if others:
-        FAIL.append(f"extra skill directories: {others} (D15: one skill)")
-    print(f"skill: powerflow, {lines} lines")
+def check_skills() -> None:
+    always_on = 0
+    for path in sorted((ROOT / "skills").glob("*/SKILL.md")) + sorted((ROOT / "agents").glob("*.md")):
+        text = path.read_text(encoding="utf-8")
+        name = path.parent.name if path.name == "SKILL.md" else path.stem
+        head = re.match(r"---\n(.*?)\n---\n", text, flags=re.S)
+        if not head or not re.search(rf"^name: {name}$", head.group(1), flags=re.M):
+            FAIL.append(f"{path.relative_to(ROOT)}: front matter missing or name != {name}")
+            continue
+        if "disable-model-invocation: true" not in head.group(1):
+            always_on += len(re.search(r"^description: (.*)$", head.group(1), flags=re.M).group(1))
+        if text.count("\n") > 200:
+            FAIL.append(f"{path.relative_to(ROOT)} is {text.count(chr(10))} lines. Split by procedure, limit 200")
+    if always_on > 2600:
+        FAIL.append(f"descriptions take {always_on} characters of every session, limit 2600")
+    print(f"skills and agents: {always_on} characters always on")
+
+
+def check_engine() -> None:
+    r = subprocess.run([sys.executable, "-m", "pytest", "-q", "-n", "auto", "tests"], cwd=ROOT, capture_output=True, text=True)
+    print("engine tests:", (r.stdout.strip().splitlines() or ["did not run"])[-1])
+    if r.returncode:
+        print(r.stdout[-4000:], r.stderr[-1000:])
+        FAIL.append("engine tests failed")
 
 
 def main() -> int:
-    for fn in (check_plan, check_versions, check_guard_tests, check_skill):
+    for fn in (check_plan, check_versions, check_guard_tests, check_skills, check_engine):
+        if fn is check_engine and "--no-engine" in sys.argv:
+            continue
         fn()
     for f in FAIL:
         print(f"FAIL {f}")

@@ -1,21 +1,26 @@
 <!-- placeholders: project -->
-# Requirements — {{project}}
+# Requirements: {{project}}
 
-One `SRS-<feature>.md` per feature area. Each opens with a table:
+One `SRS-<feature>.md` per feature. The table is ASPICE-like: it carries what
+Automotive SPICE 4.0 asks of software requirements (SWE.1) in nine columns.
 
-| ID | Requirement | Rationale | Verification | Trace |
-|---|---|---|---|---|
+| Column | Meaning |
+|---|---|
+| ID | `SRS-<FEAT>-NNN`. The tag belongs to one file. Numbers are never reused |
+| Requirement | One testable *shall*, with a number where there is a limit |
+| Type | functional, interface, performance, safety, security, usability, constraint, data |
+| Source | Where it comes from: a request `INT-…`, a parent requirement, a decision `D…` |
+| Priority | must, should, could |
+| Verification criterion | What is observed and what the expected result is |
+| Method | Test, Analysis, Review, Demo |
+| Status | draft, agreed, rejected, `superseded by SRS-…` |
+| Evidence | Written by the engine from the last proof. Never by hand |
 
-- **ID** `SRS-<FEAT>-NNN`. The tag is owned by exactly one file (below); the
-  next number is the highest in that file + 1; numbers are never reused — a
-  changed requirement is a new row, the old one marked `(superseded by …)`.
-- **Requirement** one testable *shall*; a number instead of "fast".
-- **Verification** `Test` (preferred) · `Analysis` · `Review` · `Demo`.
-- **Trace** the test path once it exists. A `Test` row with no path is not
-  verified. Priority is the plan's, not a column here.
+Below the table, `## Analysis` says whether the set is consistent and
+feasible, and what it affects around it. Rows come before the code. A changed
+requirement is a new row, and the old one is marked superseded.
 
-Rows are written before the code that satisfies them and land in the same
-change. A named feature does not ship without its file.
+`flow req` checks all of this and shows what is verified.
 
 ## Tags
 

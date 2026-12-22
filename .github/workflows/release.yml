@@ -37,7 +37,7 @@ jobs:
         with:
           python-version: "3.12"
       - if: steps.v.outputs.skip != 'true'
-        run: pip install powerplan-mcp pytest && python scripts/check.py
+        run: pip install powerplan-mcp pytest pytest-xdist && python scripts/check.py
       - if: steps.v.outputs.skip != 'true'
         env:
           GH_TOKEN: ${{ github.token }}

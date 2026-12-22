@@ -1,0 +1,149 @@
+import json
+
+import pytest
+
+
+def denied(out):
+    return bool(out) and out["hookSpecificOutput"]["permissionDecision"] == "deny"
+
+
+def test_srs_hook_001_silent_until_set_up(bare):
+    for name in ("session-start", "turn-start", "guard", "board", "worker-end", "turn-end"):
+        assert bare.hook(name, prompt="hello", tool_input={"file_path": "PLAN.md"}) is None
+    assert not (bare.root / ".powerflow").exists() and not bare.home.exists()
+
+
+def test_srs_hook_002_session_start_shows_what_matters(repo):
+    repo.write(".powerflow/PROFILE.md", "# Project profile\n\nx\n\n## Direction\nLocal first, no accounts.\n")
+    repo.said("Always ship the changelog in English please")
+    repo.flow("learn", "When writing release notes, write them in English", "--told", "ship the changelog in English")
+    request = repo.open()
+    text = repo.hook("session-start", source="compact")["hookSpecificOutput"]["additionalContext"]
+    for part in ("Local first", "write them in English", request, "Write export() in app.py", "v0.1.0"):
+        assert part in text
+
+
+def test_srs_hook_003_session_start_is_bounded(repo):
+    repo.write(".powerflow/PROFILE.md", "# P\n\n\n\n" + "long line of profile\n" * 2000)
+    repo.write("PLAN.md", repo.read("PLAN.md") + "- [ ] a long task with many words\n" * 900)
+    assert len(repo.hook("session-start")["hookSpecificOutput"]["additionalContext"]) <= 6000
+
+
+def test_srs_hook_004_words_are_kept_exactly(repo):
+    words = 'zerg it!\n\n"swarm" — ça marche ✓'
+    repo.said(words)
+    assert repo.ledger("said")[-1]["words"] == words
+
+
+@pytest.mark.parametrize("message", ["<task-notification>done", "<agent-message from=x>always do this", "<coordinator-relay>\nhi"])
+def test_srs_hook_005_other_agents_are_not_the_user(repo, message):
+    repo.said(message)
+    assert not repo.ledger("said")
+
+
+def test_srs_hook_006_turn_start_is_short_and_current(repo):
+    request = repo.open()
+    text = repo.said("go on")
+    assert request in text and "Not proven yet" in text and "v0.1.0" in text and len(text) <= 900
+    repo.write("PLAN.md", repo.read("PLAN.md") + ("- [ ] " + "word " * 60 + "\n") * 50)
+    assert len(repo.said("go on")) <= 900
+
+
+def test_srs_hook_007_sent_back_once(repo):
+    repo.said("change it")
+    repo.write("app.py", "x = 2\n")
+    out = repo.hook("turn-end")
+    assert out["decision"] == "block" and "plan did not" in out["reason"]
+    assert repo.hook("turn-end", stop_hook_active=True) is None
+    assert repo.ledger("turn ended")[-1]["missing"] == ["plan"]
+
+
+def test_srs_hook_007_plan_updated_or_already_committed(repo):
+    repo.said("change it")
+    repo.write("app.py", "x = 2\n")
+    repo.tick()
+    assert repo.hook("turn-end") is None
+    repo.said("and again")
+    repo.write("app.py", "x = 3\n")
+    repo.git("commit", "-qam", "a commit does not hide the change")
+    assert repo.hook("turn-end")["decision"] == "block"
+
+
+@pytest.mark.parametrize("track,board,blocked", [("board", True, False), ("board", False, True), ("either", True, False),
+                                                 ("either", False, True), ("both", True, True), ("none", False, False)])
+def test_srs_hook_007_board_can_count_too(repo, track, board, blocked):
+    repo.config(track=track)
+    repo.said("change it")
+    repo.write("app.py", "x = 2\n")
+    if board:
+        repo.hook("board")
+    assert bool(repo.hook("turn-end")) is blocked
+
+
+def test_srs_hook_008_questions_end_freely(repo):
+    repo.write("app.py", "x = 9\n")  # changed before the turn, not during it
+    repo.said("what does this do?")
+    assert repo.hook("turn-end") is None
+
+
+def test_srs_hook_009_records_are_protected(repo):
+    assert denied(repo.hook("guard", tool_input={"file_path": str(repo.root / "PLAN.md")}))
+    assert denied(repo.hook("guard", tool_input={"file_path": ".powerflow/lessons/L-1.json"}))
+    assert repo.hook("guard", tool_input={"file_path": "app.py"}) is None
+    assert repo.hook("guard", tool_input={"file_path": ".powerflow/PROFILE.md"}) is None
+
+
+def test_srs_hook_010_their_words_stay_home(repo):
+    repo.said("the secret project of my employer needs a better export button by friday")
+    repo.write("notes.md", "Because the secret project of my employer needs a better export button.\n")
+    repo.git("add", "-A")
+    commit = {"command": "git commit -m 'notes'"}
+    assert denied(repo.hook("guard", tool_input=commit))
+    assert repo.hook("guard", tool_input={"command": "POWERFLOW_WORDS_OK=1 git commit -m 'notes'"}) is None
+    repo.write("notes.md", "Export button.\n")
+    repo.git("add", "-A")
+    assert repo.hook("guard", tool_input=commit) is None
+    assert denied(repo.hook("guard", tool_input={"command": "git commit -m 'the secret project of my employer needs a better export'"}))
+
+
+def test_srs_hook_011_a_broken_hook_is_loud_and_harmless(repo):
+    repo.said("hello")
+    for path in (repo.home / "sessions").iterdir():
+        path.write_text("{ broken")
+    assert "did not run" in repo.hook("turn-end")["systemMessage"]
+
+
+def test_srs_hook_012_interrupted_turn_is_noticed(repo):
+    repo.said("first")
+    assert "interrupted" in repo.said("second")
+    repo.hook("turn-end")
+    assert "interrupted" not in repo.said("third")
+
+
+def test_srs_hook_013_git_is_left_alone(repo):
+    files = lambda: sorted((str(p), p.read_bytes()) for p in (repo.root / ".git").rglob("*") if p.is_file())
+    before = files()
+    repo.said("x")
+    repo.write("app.py", "x = 6\n")
+    repo.hook("turn-end")
+    assert files() == before
+
+
+def test_builder_must_show_evidence(repo):
+    assert repo.hook("worker-end", agent_type="powerflow:builder", last_assistant_message="Done!")["decision"] == "block"
+    assert repo.hook("worker-end", agent_type="powerflow:builder", last_assistant_message="Evidence:\npytest, exit 0, 3 passed") is None
+
+
+def test_works_without_git(tmp_path, bare):
+    import shutil
+    shutil.rmtree(bare.root / ".git")
+    bare.flow("init")
+    bare.said("change it")
+    bare.write("app.py", "x = 'longer'\n")
+    assert bare.hook("turn-end")["decision"] == "block"
+
+
+def test_hook_file_names_every_event():
+    from conftest import ROOT
+    text = (ROOT / "hooks/hooks.json").read_text()
+    assert set(json.loads(text)["hooks"]) == {"SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "SubagentStop", "Stop"}

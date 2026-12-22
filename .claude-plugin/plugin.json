@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "powerflow",
-  "version": "0.3.2",
-  "description": "The PowerFlow method as one skill: PRD once, PLAN.md through powerplan (miniplan first, last and per turn), SRS rows before code, close the loop before done, bugs failing-test-first, PowerSpawn workers with a full brief, memories, release, audit.",
+  "version": "0.4.0",
+  "description": "Turns a rough request into proven work: hooks that keep every turn on the plan, ASPICE-like requirements tables, checks the engine runs itself, and lessons that build up per project.",
   "author": {
     "name": "Constantin Chabirand (CynaCons)",
     "url": "https://github.com/CynaCons"
@@ -11,13 +11,13 @@
   "repository": "https://github.com/CynaCons/PowerFlow",
   "license": "MIT",
   "keywords": [
-    "methodology",
+    "workflow",
+    "requirements",
+    "hooks",
     "plan",
-    "srs",
-    "prd",
     "agents",
+    "self-improving",
     "powerplan",
-    "powerspawn",
-    "workflow"
+    "powerspawn"
   ]
 }
