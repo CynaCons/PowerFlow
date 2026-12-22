@@ -28,8 +28,8 @@ the result rather than the process.
 tidying the library. Works with PowerPlan, an Agent Board and PowerSpawn when
 they are there, and without them.
 
-**Out:** hooks, commands, scores, a program of its own, conformity to a
-standard.
+**Out:** a plugin, hooks, commands, scores, a program of its own, conformity to
+a standard.
 
 ## What success looks like
 

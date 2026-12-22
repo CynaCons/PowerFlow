@@ -24,7 +24,7 @@
 <div data-pt-familybar></div>
 <header class="pt-header"><div class="pt-wrap">
   <a class="pt-brand" href="./"><span class="pt-mark" data-m="flow"></span>PowerFlow</a>
-  <nav class="pt-nav" aria-label="PowerFlow"><a href="#moment">The moment</a><a href="#proportion">Proportion</a><a href="#knowledge">Knowledge</a><a href="#install">Install</a><a href="#questions">Questions</a></nav>
+  <nav class="pt-nav" aria-label="PowerFlow"><a href="#moment">The moment</a><a href="#proportion">Proportion</a><a href="#knowledge">Knowledge</a><a href="#install">Set up</a><a href="#questions">Questions</a></nav>
   <div class="pt-header-actions"><a class="pt-btn pt-btn-quiet pt-btn-sm pt-btn-gh" href="https://github.com/CynaCons/PowerFlow"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a><a class="pt-btn pt-btn-sm" href="#install">Install</a></div>
 </div></header>
 <main id="main">
@@ -33,7 +33,7 @@
   <div class="pt-hero-title"><h1 class="pt-display">Say it roughly. <em>Get what you meant.</em></h1></div>
   <div class="pt-hero-copy">
     <p class="pt-lede">PowerFlow is one skill for your coding agent. You talk in whatever words come out. The agent works out what you mean, does as much planning and checking as the work deserves, and remembers what will help next time.</p>
-    <p class="pf-actions"><a class="pt-btn" href="#install">Install the plugin</a> <a class="pt-link" href="https://github.com/CynaCons/PowerFlow/blob/main/skills/powerflow/SKILL.md">Read the whole skill</a></p>
+    <p class="pf-actions"><a class="pt-btn" href="#install">Set it up</a> <a class="pt-link" href="https://github.com/CynaCons/PowerFlow/blob/main/skills/powerflow/SKILL.md">Read the whole skill</a></p>
   </div>
   <div class="pt-hero-figure">
     <ol class="pf-journey" aria-label="One request, from your words to the answer">
@@ -86,14 +86,15 @@
 </div></section>
 
 <section class="pt-section pt-section-alt" id="install"><div class="pt-wrap pt-split">
-  <div><div class="pt-section-head"><h2 class="pt-display">Install it, then just talk.</h2>
-  <p class="pt-lede">The set-up line adds a pointer to your project’s <code>AGENTS.md</code>, so that later sessions use the skill too.</p></div>
-  <p>Other agents can use it as well: point them at <a href="https://github.com/CynaCons/PowerFlow/blob/main/skills/powerflow/SKILL.md">SKILL.md</a>. PowerPlan is optional.</p></div>
-  <figure class="pt-frame"><figcaption><span>terminal</span><span class="pt-badge">Claude Code</span></figcaption><pre class="pt-code"><b>claude plugin marketplace add</b> CynaCons/PowerFlow
-<b>claude plugin install</b> powerflow@powerflow
+  <div><div class="pt-section-head"><h2 class="pt-display">Set it up with one sentence.</h2>
+  <p class="pt-lede">Your agent copies one folder of text files into your project and adds a line to <code>AGENTS.md</code>, so that later sessions use it too. After that, just talk.</p></div>
+  <p>Works with Claude Code, Codex and other agents that read skill folders. <a href="https://github.com/CynaCons/PowerFlow#quick-start">Do it by hand</a></p></div>
+  <figure class="pt-frame"><figcaption><span>say to your agent</span><span class="pt-badge">in your project</span></figcaption><pre class="pt-code"><span class="c">to set it up</span>
+<b>Set up PowerFlow from
+https://github.com/CynaCons/PowerFlow</b>
 
-<span class="c"># then, in your project, tell Claude:</span>
-<span class="s">"set this project up for PowerFlow"</span></pre></figure>
+<span class="c">to update it later</span>
+<b>Update PowerFlow</b></pre></figure>
 </div></section>
 
 <section class="pt-section" id="questions"><div class="pt-wrap">
@@ -102,7 +103,6 @@
     <details><summary>Does it work better than a plain agent?</summary><p>Not shown yet. In a small blind test, fresh agents compared first answers with and without the skill. The first version lost, 3 to 5 with 2 ties, and was revised. On five new requests the revised one won 3 to 2, mostly by a little. That is too few to claim an advantage. <a href="https://github.com/CynaCons/PowerFlow/blob/main/docs/DESIGN.md#what-isnt-known">The numbers</a></p></details>
     <details><summary>Can it force an agent to follow it?</summary><p>No. It is guidance, with no hooks and no gates. A line in <code>AGENTS.md</code> asks agents to load it.</p></details>
     <details><summary>Where do my words go?</summary><p>PowerFlow sends nothing anywhere and keeps no log. The skill asks agents to write knowledge in neutral words, without quoting you or including anything private.</p></details>
-    <details><summary>I used version 0.7. What changed?</summary><p>The engine, its hooks and its commands are gone. You can delete the <code>.powerflow/</code> folder from your projects.</p></details>
   </div>
 </div></section>
 

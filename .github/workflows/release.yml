@@ -1,7 +1,7 @@
 name: Release
 
-# The merge is the release: when plugin.json names a version without a tag,
-# this creates the tag and the GitHub release from the CHANGELOG section.
+# The merge is the release: when the top of CHANGELOG.md names a version
+# without a tag, this creates the tag and the GitHub release from that section.
 on:
   push:
     branches: [main]
@@ -24,7 +24,7 @@ jobs:
           fetch-depth: 0
       - id: v
         run: |
-          VERSION=$(python3 -c "import json;print(json.load(open('.claude-plugin/plugin.json'))['version'])")
+          VERSION=$(awk '/^## /{print $2; exit}' CHANGELOG.md)
           echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
           if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" >/dev/null; then echo "skip=true" >> "$GITHUB_OUTPUT"; fi
           awk -v v="$VERSION" '/^## /{on=($2==v);next} on' CHANGELOG.md > /tmp/notes.md

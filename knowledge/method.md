@@ -3,8 +3,8 @@
 What PowerFlow should feel like, and what was tried and rejected.
 
 - **Weight has sunk it twice.** A pack of 13 skills and an engine with hooks,
-  scores and commands were both rejected as too heavy. Source: DECISIONS.md, D15
-  and D23.
+  scores and commands were both rejected as too heavy. Source: DECISIONS.md,
+  D23.
 - **Judgement is the product.** The owner wants agents to read the context, not
   to follow triggers, and asked for no examples in the skill. Source:
   DECISIONS.md, D23.

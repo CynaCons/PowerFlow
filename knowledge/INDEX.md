@@ -5,5 +5,5 @@ its own file.
 
 - [The method](method.md): what the method should feel like, and what was tried
   and rejected. Open before changing the skill, briefs or templates.
-- [Packaging](packaging.md): how the plugin is built, checked and released. Open
+- [Packaging](packaging.md): how the skill is installed, checked and released. Open
   before moving files, changing CI or releasing.
