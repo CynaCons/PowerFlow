@@ -94,9 +94,10 @@ projects.
 **A skill change has to prove itself.** Closed requests are kept with the code
 from before them and the tests that failed there. That makes each one an exam
 question. `flow try` lets an agent sit it with the current skill and with the
-changed one, three times each, on at least five requests. The change is
+changed one, up to three times each, on at least five requests. The change is
 installed if it passes three more tries and breaks nothing that worked. The
-agent sees a copy without history, so it can't look up the solution. It costs
+agent works in a copy without history, so the solution isn't lying there. An
+agent that fails to start judges nothing. It costs
 up to 48 agent runs, so it asks first.
 
 **It looks outside.** `/powerflow:scout` reads what providers and papers found

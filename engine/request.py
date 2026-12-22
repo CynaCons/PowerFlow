@@ -112,7 +112,7 @@ def open_request(project: Project, session: str, title: str, text: str, *, size:
     meta = {"id": request, "title": title, "state": "open", "size": size, "crew": crew, "builder": builder or crew,
             "opened": now(), "heard": now(), "session": session, "files": [f.strip() for f in files.split(",") if f.strip()], "p": p,
             "base": project.snapshot(f"{request}/start"), "checks": project.config["checks"], "reviews": [], "tests_before": proof.baseline(project),
-            "mark": project.fingerprint(), "red_before": proof.baseline_red(project)}
+            "mark": project.fingerprint(), "red_before": sorted(set(proof.baseline_red(project)) - broken_by_open_work(project))}
     write(folder(project) / f"{request}.md", f"# {request}: {title}\n\n{text.strip()}\n\n## Their words\n"
           + ("\n\n".join("> " + w.replace("\n", "\n> ") for w in said) or "(not captured)") + "\n")
     save(project, meta)
@@ -388,6 +388,10 @@ def close(project: Project, session: str, meta: dict, fewer: str = "", there: st
         stop = [("old code", s) for s in tests_that_prove_nothing(project, meta, files, there)]
         meta["exam"] = not stop and any(proof.runnable(project, f) for f in files) and any(
             r.method.lower() == "test" for r in req.rows(project) if r.live and r.source and meta["id"] in r.source)
+        # It has to tell a solved copy from an unsolved one: no excused rows, and no old failures that would fail every copy.
+        meta["exam"] = meta["exam"] and not there and (
+            [p for p in proof.proofs(project, meta["id"]) if p["complete"]][-1]["ok"]
+            or all(c.get("only") for c in project.config["checks"].values() if c.get("counterfactual", True)))
     if stop:
         for gate, _ in stop:
             meta.setdefault("stops", {}).setdefault(gate, project.fingerprint())
@@ -421,6 +425,17 @@ def close(project: Project, session: str, meta: dict, fewer: str = "", there: st
     return meta
 
 
+def broken_by_open_work(project: Project, but: str = "") -> set[str]:
+    """Tests that a request broke and never repaired. Setting it aside does not make them old failures."""
+    out = set()
+    for path in folder(project).glob("INT-*.json"):
+        other = read_json(path, {})
+        if other["state"] != "closed" and other["id"] != but:
+            for p in proof.proofs(project, other["id"]):
+                out |= set(proof.red(p)) - set(other.get("red_before", []))
+    return out
+
+
 def old_failures(project: Project, meta: dict, last: dict) -> list[str]:
     """The tests that fail, when all of them failed before this request began and nothing else is wrong."""
     if last["ok"] or last["moved"] or last["reflexes"]:
@@ -429,6 +444,7 @@ def old_failures(project: Project, meta: dict, last: dict) -> list[str]:
     for p in proof.proofs(project, meta["id"]):
         if p["complete"] and p["fingerprint"] == meta.get("mark"):
             before |= set(proof.red(p))
+    before -= broken_by_open_work(project, but=meta["id"])
     for result in last["results"]:
         failed = proof.red({"results": [result]})
         if result["exit"] and (not failed or not set(failed) <= before):

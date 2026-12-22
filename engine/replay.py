@@ -69,6 +69,10 @@ def rejected(project: Project) -> list[dict]:
     return read_json(project.home / "rejected.json", [])
 
 
+class AgentFailed(Refusal):
+    """The agent itself did not run. That says nothing about the skill."""
+
+
 def sit(project: Project, case: dict, skill: dict | None) -> bool:
     """One agent, one past request, one try: do the tests written for it pass?"""
     prompt = request.section(request.body(project, case["id"]), "Working prompt")
@@ -82,10 +86,12 @@ def sit(project: Project, case: dict, skill: dict | None) -> bool:
         env = {**os.environ, "POWERFLOW_OFF": "1"}
         with without_history(where):
             try:
-                subprocess.run(project.config["agent"], shell=True, cwd=where, input=prompt, env=env, text=True,
-                               encoding="utf-8", capture_output=True, timeout=project.config["timeout"])
+                code, output = proof.shell(project.config["agent"], where, env, project.config["timeout"], prompt)
             except subprocess.TimeoutExpired:
                 return False
+            if code:
+                raise AgentFailed(f"The agent stopped with exit code {code}, so nothing was judged:\n{output[-600:].strip()}\n"
+                                  "Finished runs are kept. Fix it and start the same command again.")
         tests = its_tests(project, case)
         for name in tests:  # the agent may have written files of the same name
             (where / name).unlink(missing_ok=True)
@@ -99,8 +105,9 @@ def sit(project: Project, case: dict, skill: dict | None) -> bool:
 @contextlib.contextmanager
 def without_history(where: Path):
     """The copy belongs to the real repository, whose history holds the solution. Give the agent a fresh one."""
-    link, aside = where / ".git", where.parent / "git-link"
-    link.rename(aside)
+    link = where / ".git"
+    pointer = link.read_text(encoding="utf-8")
+    link.unlink()
     who = ("-c", "user.name=PowerFlow", "-c", "user.email=powerflow@localhost", "-c", f"core.hooksPath={os.devnull}")
     git(where, "init", "-q")
     git(where, "add", "-A")
@@ -112,8 +119,8 @@ def without_history(where: Path):
             os.chmod(path, 0o700)
             retry(path)
         if link.exists():  # the agent can do what it likes in there
-            shutil.rmtree(link, onerror=writable)
-        aside.rename(link)
+            shutil.rmtree(link, onerror=writable) if link.is_dir() else link.unlink()
+        link.write_text(pointer, encoding="utf-8")
 
 
 def judge(scores: dict[str, tuple[int, int]], trials: int = TRIALS) -> tuple[bool, str]:
@@ -123,8 +130,8 @@ def judge(scores: dict[str, tuple[int, int]], trials: int = TRIALS) -> tuple[boo
     if broke:
         return False, f"it breaks {', '.join(broke)}, which worked before"
     if gain < GAIN:
-        return False, f"{gain:+d} passes over {len(scores) * trials} tries, and it needs +{GAIN} to be more than luck"
-    return True, f"{gain:+d} passes over {len(scores) * trials} tries, nothing broke"
+        return False, f"{gain:+d} passes over {len(scores) * trials} tries each, and it needs +{GAIN} to be more than luck"
+    return True, f"{gain:+d} passes over {len(scores) * trials} tries each, nothing broke"
 
 
 def replay(project: Project, session: str, folder: Path, *, learned_from: list[str], go: bool) -> dict:
@@ -142,7 +149,9 @@ def replay(project: Project, session: str, folder: Path, *, learned_from: list[s
     began, done = time.monotonic(), 0
     git(project.root, "worktree", "prune", check=False)
     # Each result is kept at once, so a try that was cut off goes on where it stopped.
-    kept = project.local / "tries" / f"{candidate['mark']}.json"
+    # They only fit this skill, this agent and these checks.
+    setup = repr((candidate["mark"], sorted(old["files"].items()) if old else None, project.config["agent"], project.config["checks"]))
+    kept = project.local / "tries" / f"{hashlib.sha256(setup.encode()).hexdigest()[:16]}.json"
     results = read_json(kept, {})
     tally = {case["id"]: [0, 0] for case in exam}
     for turn in range(1, TRIALS + 1):
@@ -157,7 +166,7 @@ def replay(project: Project, session: str, folder: Path, *, learned_from: list[s
         if turn >= 2 and sum(new - before for before, new in tally.values()) < 1:
             break  # not ahead after two rounds: the third would cost more than it could tell
     scores = {k: tuple(v) for k, v in tally.items()}
-    better, why = judge(scores)
+    better, why = judge(scores, turn)
     kept.unlink(missing_ok=True)
     log(project, "replayed", session, skill=candidate["name"], better=better, why=why, scores=scores, runs=done,
         seconds=round(time.monotonic() - began))

@@ -262,7 +262,7 @@ def harden(project: Project, session: str, message: str, forbid: str, where: str
     reflex = {"id": new_id("R"), "forbid": forbid, "in": where, "message": message, "from": lesson, "bad": bad}
     if hits(reflex, bad) is None:
         raise Refusal("The pattern does not catch the bad example, so it would not have caught the mistake either.")
-    reflex["past"] = backtest(project, reflex)
+    reflex["past"], reflex["looked_at"] = backtest(project, reflex)
     old = reflexes_broken(project, None, [reflex])
     if old:
         shown = "\n".join(f"  {b['file']}:{b['line']}" for b in old[:5])
@@ -282,15 +282,19 @@ def soften(project: Project, session: str, reflex: str, why: str) -> None:
         edit(path, None)
 
 
-def backtest(project: Project, reflex: dict) -> list[str]:
-    """Closed requests that would have ended with this mistake in a file they touched. No model needed: the snapshots are there."""
-    out = []
+def backtest(project: Project, reflex: dict) -> tuple[list[str], int]:
+    """Closed requests that would have ended with this mistake in a file they touched, and how many could be looked at.
+    No model needed: the snapshots are there, except in a fresh clone."""
+    out, seen = [], 0
     for past in history(project)[:20]:
         ref = f"refs/powerflow/{past['id']}"
-        names = git(project.root, "diff", "--name-only", "--diff-filter=d", f"{ref}/start", f"{ref}/end", check=False).splitlines() if project.is_git else []
+        if not project.is_git or not git(project.root, "rev-parse", "-q", "--verify", f"{ref}/end", check=False):
+            continue
+        seen += 1
+        names = git(project.root, "diff", "--name-only", "--diff-filter=d", f"{ref}/start", f"{ref}/end", check=False).splitlines()
         if any(matches(n, reflex["in"].split(",")) and hits(reflex, git(project.root, "show", f"{ref}/end:{n}", check=False)) for n in names):
             out.append(past["id"])
-    return out
+    return out, seen
 
 
 def reflexes_broken(project: Project, files: list[str] | None, some: list[dict] | None = None) -> list[dict]:

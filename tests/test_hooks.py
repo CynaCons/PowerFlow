@@ -246,3 +246,13 @@ def test_srs_hook_014_a_request_opened_during_the_turn(repo, second):
     second.open()
     second.write("app.py", "x = 7\n")
     assert "in second" in repo.hook("turn-end")["reason"]
+
+
+def test_a_board_update_beside_a_worker_still_counts(repo):
+    repo.config(track="board")
+    repo.said("start")
+    repo.write("app.py", "x = 9\n")
+    repo.hook("board")
+    assert repo.hook("turn-end", background_tasks=[{"id": "b1", "type": "subagent", "status": "running"}]) is None
+    repo.said("next")
+    assert repo.hook("turn-end") is None

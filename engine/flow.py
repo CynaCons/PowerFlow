@@ -253,7 +253,10 @@ def do_harden(project, session, a):
     reflex = learning.harden(project, session, a.message, a.forbid, a.where_in, a.bad, a.lesson)
     print(f"{reflex['id']} is a reflex now. It is checked at the end of every turn that changes {reflex['in']}, and with every proof.")
     past = len(reflex["past"])
-    print(f"In the last {min(20, learning.requests_closed(project))} requests it would have spoken up in {past}"
+    if not reflex["looked_at"]:
+        print("How often it would have spoken up before is unknown: no snapshots of past requests are here.")
+        return
+    print(f"In the last {reflex['looked_at']} requests that could be checked it would have spoken up in {past}"
           + (f" ({', '.join(reflex['past'][:5])}). Were those all mistakes? If not, flow undo and make the pattern narrower." if past else "."))
 
 

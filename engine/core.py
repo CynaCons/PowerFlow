@@ -367,7 +367,7 @@ def guess_checks(root: Path) -> dict:
     if "node --test" in package.get("scripts", {}).get("test", ""):
         run = "node --test --test-reporter=junit --test-reporter-destination={junit}"
         return {"test": {"run": run, "only": run + " {tests}"}}
-    if package.get("scripts", {}).get("test"):
+    if "no test specified" not in package.get("scripts", {}).get("test", "no test specified"):  # what npm init writes
         return {"test": {"run": "npm test"}}
     return {}
 

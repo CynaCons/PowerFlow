@@ -52,21 +52,22 @@ def run(project: Project, name: str, check: dict, where: Path, tests: list[str] 
                 "tests": read_junit(project, report), "steps": read_steps(steps), "tail": output[-1500:]}
 
 
-def shell(command: str, where: Path, env: dict, limit: float) -> tuple[int, str]:
-    """Run a command line. When it takes too long, stop it together with everything it started."""
+def shell(command: str, where: Path, env: dict, limit: float, words: str = "") -> tuple[int, str]:
+    """Run a command line. When it takes too long or is cut off, stop it together with everything it started."""
     windows = os.name == "nt"
-    work = subprocess.Popen(command, shell=True, cwd=where, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+    work = subprocess.Popen(command, shell=True, cwd=where, env=env, stdin=subprocess.PIPE if words else subprocess.DEVNULL, stdout=subprocess.PIPE,
                             stderr=subprocess.STDOUT, start_new_session=not windows)
     try:
-        output, _ = work.communicate(timeout=limit)
-    except subprocess.TimeoutExpired as late:
+        output, _ = work.communicate(words.encode() if words else None, timeout=limit)
+    except BaseException as late:
         if windows:
             subprocess.run(["taskkill", "/F", "/T", "/PID", str(work.pid)], capture_output=True)
         else:
             with contextlib.suppress(ProcessLookupError):
                 os.killpg(work.pid, signal.SIGKILL)
         output, _ = work.communicate()
-        late.output = output.decode("utf-8", "replace")
+        if isinstance(late, subprocess.TimeoutExpired):
+            late.output = output.decode("utf-8", "replace")
         raise
     return work.returncode, output.decode("utf-8", "replace")
 

@@ -31,7 +31,8 @@ def exam(repo, tmp_path):
     def rule(text):
         (tmp_path / "agent.py").write_text(AGENT.format(log=str(tmp_path / "log"), rule=text))
     repo.rule, repo.log = rule, tmp_path / "log"
-    repo.config(agent=f'"{sys.executable}" "{tmp_path / "agent.py"}"')
+    repo.agent = f'"{sys.executable}" "{tmp_path / "agent.py"}"'
+    repo.config(agent=repo.agent)
     for n in range(5):
         request = repo.open(size="M", files="app.py", stdin=REQUEST.replace("export()", f"f{n}()"))
         path = repo.root / "docs/srs/SRS-io.md"
@@ -105,7 +106,7 @@ def test_srs_evo_008_a_reflex_knows_the_past(repo):
         repo.flow("close")
     repo.write("app.py", "x = 4\n")
     out = repo.flow("harden", "No TODO", "--forbid", "TODO", "--in", "*.py", "--bad", "# TODO")
-    assert "last 3 requests it would have spoken up in 2" in out
+    assert "last 3 requests that could be checked it would have spoken up in 2" in out
 
 
 @pytest.mark.skipif(os.name == "nt", reason="Windows has no termination signal to clean up after")
@@ -122,6 +123,53 @@ def test_srs_evo_009_a_cut_off_try_goes_on(exam):
     assert exam.git("worktree", "list").count("\n") == 1
     out = exam.flow("try", folder, "--go", ok=False)
     assert 0 < int(out.split(" agent runs")[0].split()[-1]) < 20
+
+
+def test_srs_evo_011_an_agent_that_does_not_run_judges_nothing(exam):
+    exam.config(agent="no-such-agent-here")
+    out = exam.flow("try", candidate(exam), "--go", ok=False)
+    assert "nothing was judged" in out
+    exam.config(agent=exam.agent)
+    exam.rule("'carefully' in text")
+    assert "Installed: +15" in exam.flow("try", candidate(exam), "--go")
+
+
+@pytest.mark.skipif(os.name == "nt", reason="reads the process list of Linux")
+@pytest.mark.parametrize("how", ["late", "stopped"])
+def test_srs_evo_012_nothing_keeps_running(exam, how):
+    length = f"98{os.getpid()}"  # finds our own process in the list
+    alive = lambda: subprocess.run(["pgrep", "-f", f"sleep {length}"], capture_output=True, text=True).stdout.split()
+    exam.config(agent=f"sleep {length}; true", timeout=1 if how == "late" else 600)
+    work = subprocess.Popen([sys.executable, str(ROOT / "engine/flow.py"), "try", candidate(exam), "--go"], cwd=exam.root,
+                            env=exam.env(), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    while not alive():
+        time.sleep(0.05)
+    if how == "stopped":
+        work.send_signal(signal.SIGTERM)
+    work.wait(120)
+    time.sleep(0.5)
+    assert not alive()
+
+
+def test_srs_evo_013_kept_results_fit_only_the_same_try(exam):
+    folder, breaks = candidate(exam), "log.read_text().count('\\n') % 5 or sys.exit(3)"  # every fifth run stops the try
+    exam.write(".claude/skills/export/SKILL.md", SKILL)
+    exam.rule(breaks)
+    assert "nothing was judged" in exam.flow("try", folder, "--go", ok=False)
+    exam.write(".claude/skills/export/SKILL.md", SKILL.replace("file", "table"))
+    exam.rule("True")
+    assert "20 agent runs" in exam.flow("try", folder, "--go", ok=False)
+
+
+def test_a_clone_does_not_claim_a_clean_past(repo):
+    repo.open()
+    repo.write("app.py", "x = 1  # TODO\n")
+    repo.flow("proof")
+    name = repo.flow("close") and next((repo.root / ".powerflow/history").glob("INT-*.json")).stem
+    repo.write("app.py", "x = 1\n")
+    for end in ("start", "end"):
+        repo.git("update-ref", "-d", f"refs/powerflow/{name}/{end}")
+    assert "unknown" in repo.flow("harden", "No TODO", "--forbid", "TODO", "--in", "*.py", "--bad", "# TODO")
 
 
 def test_srs_evo_010_requests_without_tests_are_no_exam(repo):

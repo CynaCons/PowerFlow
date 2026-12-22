@@ -99,7 +99,7 @@ def turn_start(project: Project, event: dict) -> dict:
     state["roots"] = [*(r for r in state.get("roots", []) if r != str(project.root)), str(project.root)][-5:]
     working = [Project(r) for r, name in state.get("requests", {}).items() if name and r != str(project.root) and Path(r).is_dir()]
     now_at = {str(p.root): marks(p) for p in (project, *working)}
-    state["turn"] = {"running": True, "board": False, "marks": dict(now_at)}
+    state["turn"] = {"running": True, "board": state.pop("carry_board", False), "marks": dict(now_at)}
     state["turn"]["marks"].update(state.pop("carry", {}))  # a worker was running: that turn is checked with this one
     save_session(session, state)
     lines = [request_line(p, meta, now_at[str(p.root)]["mark"]) + ("" if p is project else f" It is in {p.root}.")
@@ -267,7 +267,7 @@ def turn_end(project: Project, event: dict) -> dict | None:
         return {"decision": "block", "reason": "\n".join(say)}
     turn["running"] = False
     if busy:
-        state["carry"] = turn["marks"]
+        state["carry"], state["carry_board"] = turn["marks"], turn["board"]
     save_session(session, state)
     return None
 

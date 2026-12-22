@@ -1,3 +1,5 @@
+import pytest
+
 from conftest import HEAD
 
 
@@ -349,3 +351,14 @@ def test_srs_proof_011_old_failures_do_not_block(repo):
     repo.flow("proof", ok=False)
     out = repo.flow("close")
     assert "failed before and still fails" in out and "test_flaky_old_thing" in out
+
+
+@pytest.mark.parametrize("way", ["park", "drop"])
+def test_srs_proof_012_setting_work_aside_hides_nothing(repo, way):
+    repo.open()
+    repo.write("app.py", "x = 0\n")
+    repo.flow("proof", ok=False)
+    repo.flow(*{"park": ["park"], "drop": ["drop", "not needed"]}[way])
+    repo.open()
+    repo.flow("proof", ok=False)
+    assert "last proof failed" in repo.flow("close", ok=False)
