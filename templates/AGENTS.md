@@ -25,7 +25,8 @@ with `show_miniplan`; register new work before doing it; tick only with
 evidence; end every major turn with `show_current_iteration` pasted verbatim
 in a code block. Requirements are rows
 in `docs/srs/SRS-<feature>.md` (`SRS-<FEAT>-NNN`, never reused), written before
-the code that satisfies them.
+the code that satisfies them. Work goes through the `flow` skill; `.powerflow/`
+holds the project profile, lessons and checks.
 
 ## Who owns what
 

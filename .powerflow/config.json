@@ -1,0 +1,11 @@
+{
+  "track": "plan",
+  "small": {"files": 3, "lines": 150},
+  "checks": {
+    "engine": {
+      "run": "{python} -m pytest -q -n 4 --junitxml={junit} tests",
+      "only": "{python} -m pytest -q -n 4 --junitxml={junit} {tests}"
+    },
+    "pack": {"run": "{python} scripts/check.py --no-engine", "counterfactual": false}
+  }
+}

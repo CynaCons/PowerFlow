@@ -8,8 +8,15 @@ on:
 
 jobs:
   check:
-    name: plan · versions · guard tests · one skill
-    runs-on: ubuntu-latest
+    name: plan · versions · guards · engine
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -18,14 +25,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install powerplan-mcp
+      - run: pip install powerplan-mcp pytest pytest-xdist
       - name: Node mirror agrees with powerplan on our own PLAN.md (D13 gate)
         run: node extras/guards/check-plan.mjs PLAN.md
-      - name: Requirement IDs (none yet) and version source, with the opt-in guards
+      - name: Requirement IDs and version source, with the opt-in guards
         run: node extras/guards/check-req-ids.mjs --root . && node extras/guards/check-version.mjs --root . --changelog
-      - name: check.py — check_plan, versions, guard tests, one skill
+      - name: check.py
         run: python scripts/check.py
       - name: A project can be stamped with and without the plugin
         run: |
-          echo '{"project":"Demo","one_liner":"A demo.","stack":"Python","platform":"cli","dev_command":"true","smoke_command":"true","test_command":"true"}' > /tmp/answers.json
-          for p in yes no; do mkdir /tmp/stamp-$p; python skills/powerflow/scripts/stamp.py --target /tmp/stamp-$p --answers /tmp/answers.json --plugin $p; done
+          echo '{"project":"Demo","one_liner":"A demo.","stack":"Python","platform":"cli","dev_command":"true","smoke_command":"true","test_command":"true"}' > answers.json
+          for p in yes no; do mkdir stamp-$p; python skills/powerflow/scripts/stamp.py --target stamp-$p --answers answers.json --plugin $p; done
