@@ -114,13 +114,13 @@ a version, so it cannot go stale. Verify: `python scripts/check.py` (plan lint
 
 ### v0.4.0 — Hooks, requests, proof, requirements tables, trace (current) (ACTIVE)
 **Goal:** A rough request becomes a compiled prompt, a requirements table and a proven result, with the coordinator able to do all of it alone.
-- [ ] Rubber duck round 1 on docs/DESIGN.md; design updated with what it found
-- [ ] engine/: requests, proof on exact content, counterfactual test run, requirements tables, lessons, trace page
-- [ ] hooks/: session start, turn start, guard, worker end, turn end
-- [ ] skills flow and trace, agents reviewer, duck and builder, step-by-step test case helpers for pytest and Playwright
-- [ ] docs/srs: 48 requirements in the nine-column table, each with a test
-- [ ] Decisions D17-D20, templates, CHANGELOG, version 0.4.0
-- [ ] Smoke test: the hooks and one request run in a real Claude Code session
+- [x] Rubber duck round 1 on docs/DESIGN.md; design updated with what it found [agent: claude-opus-5.6]
+- [x] engine/: requests, proof on exact content, counterfactual test run, requirements tables, lessons, trace page [agent: claude-opus-5.6]
+- [x] hooks/: session start, turn start, guard, worker end, turn end [agent: claude-opus-5.6]
+- [x] skills flow and trace, agents reviewer, duck and builder, step-by-step test case helpers for pytest and Playwright [agent: claude-opus-5.6]
+- [x] docs/srs: 48 requirements in the nine-column table, each with a test [agent: claude-opus-5.6]
+- [x] Decisions D17-D20, templates, CHANGELOG, version 0.4.0 [agent: claude-opus-5.6]
+- [x] Smoke test: the hooks and one request run in a real Claude Code session [agent: claude-opus-5.6]
 
 ### v0.5.0 — First real run
 **Goal:** Build PowerSpawn effort levels with PowerFlow and fix what gets in the way.
