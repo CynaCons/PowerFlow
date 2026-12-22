@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import re
 import sys
 from pathlib import Path
@@ -32,10 +31,11 @@ def check_plans() -> list[str]:
 
 
 def check_versions() -> list[str]:
-    plugin = json.loads(read(ROOT / ".claude-plugin" / "plugin.json"))["version"]
+    named = re.search(r'^  version: "(.+)"$', read(SKILL / "SKILL.md"), flags=re.M)
+    skill = named.group(1) if named else "nothing"
     top = re.search(r"^## (\S+)", read(ROOT / "CHANGELOG.md"), flags=re.M)
     noted = top.group(1) if top else "nothing"
-    return [] if noted == plugin else [f"CHANGELOG.md starts with {noted}, plugin.json says {plugin}"]
+    return [] if noted == skill else [f"CHANGELOG.md starts with {noted}, SKILL.md says {skill}"]
 
 
 def check_skill() -> list[str]:
@@ -43,7 +43,7 @@ def check_skill() -> list[str]:
     if missing:
         return missing
     text = read(SKILL / "SKILL.md")
-    if not re.match(r"---\nname: powerflow\ndescription: .+\n---\n", text):
+    if not re.match(r"---\nname: powerflow\ndescription: .+\nmetadata:\n", text):
         return ["SKILL.md needs a name and a one-line description"]
     return [
         f"SKILL.md names {name}, which doesn't exist"

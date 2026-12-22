@@ -1,6 +1,8 @@
 ---
 name: powerflow
 description: How to work with the user on a project. Turns each message into a better brief, judges whether to discover, ask, act or carry on alone, plans and checks in proportion, uses workers when they help, assesses its own work and builds up project knowledge. Use at the start of any piece of work in a project, however loosely it is worded, and when the user corrects or rejects something.
+metadata:
+  version: "0.9.0"
 ---
 
 # PowerFlow
@@ -135,5 +137,13 @@ quoting the user or including anything private. Now and then, when the library
 has become messy, have a fresh agent tidy it with `briefs/tidy.md`.
 
 When the same kind of mistake comes back although the library covers it, the
-way of working is the problem. Propose a change to it, in `AGENTS.md` or here,
-and let the user decide. Never change your own instructions silently.
+way of working is the problem. Propose a change to it in the project's
+`AGENTS.md`, and let the user decide. Never change your own instructions
+silently.
+
+## This folder
+
+The skill is a plain folder, copied from `skills/powerflow` in
+https://github.com/CynaCons/PowerFlow. To update it, replace the whole folder
+with the current one from there and tell the user what changed for them. Keep
+nothing of the project's own in it, because an update overwrites it.

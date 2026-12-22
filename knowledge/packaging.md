@@ -1,7 +1,10 @@
 # Packaging
 
-How the plugin is built, checked and released.
+How the skill is installed, checked and released.
 
-- **The plugin always brings PowerPlan.** The loader reads `.mcp.json` in the
-  plugin root, and an empty `mcpServers` in `plugin.json` doesn't switch it off.
-  Source: tested in September 2026; DECISIONS.md, D14.
+- **No plugin.** The owner doesn't like plugins. The skill is a folder that is
+  copied into a project, so nothing may depend on an installer. Source:
+  DECISIONS.md, D24.
+- **An update replaces the whole folder.** Anything a project wrote into it is
+  lost, so the skill sends project-specific changes to `AGENTS.md`. Source:
+  SKILL.md, "This folder".

@@ -39,15 +39,43 @@ You talk to one agent, in whatever words come out. PowerFlow is the guidance it 
 
 ## Quick start
 
+Tell your agent, in your project:
+
+> Set up PowerFlow from https://github.com/CynaCons/PowerFlow
+
+It copies one folder of text files into your project and adds a line to your `AGENTS.md`, so that
+every later session uses it. Commit them, and it works wherever the project is opened. After that,
+just talk.
+
+**To update**, say *"update PowerFlow"*. **To remove it**, delete the folder and the line.
+
+<details>
+<summary>What the agent does, or how to do it by hand</summary>
+
+1. Copy [`skills/powerflow`](skills/powerflow) from this repository to `.claude/skills/powerflow` in
+   the project for Claude Code, or to `.agents/skills/powerflow` for Codex and other agents that read
+   that folder. Clone outside the project, so that nothing else stays behind. `npx skills add
+   CynaCons/PowerFlow` does this step too. To update, replace the whole folder.
+2. Say in the project's `AGENTS.md` that agents load the `powerflow` skill when they start a piece of
+   work, and make sure `CLAUDE.md` leads there if Claude Code is used.
+   [The template](skills/powerflow/templates/AGENTS.md) has the wording. If there is no `AGENTS.md`
+   yet, that paragraph is enough to start one. Add `knowledge/INDEX.md` from the templates too.
+
+For all your projects on one computer, use `~/.claude/skills/powerflow` instead.
+
+</details>
+
+<details>
+<summary>Coming from the plugin (0.8 and earlier)</summary>
+
+PowerFlow is no longer a plugin. Remove it, then set it up as above:
+
 ```bash
-claude plugin marketplace add CynaCons/PowerFlow
-claude plugin install powerflow@powerflow
+claude plugin uninstall powerflow@powerflow
+claude plugin marketplace remove powerflow
 ```
 
-Then tell Claude in your project: *"set this project up for PowerFlow"*. It adds a line to your
-`AGENTS.md`, so that every later session knows to use the skill. After that, just talk.
-
-Other agents can use it too: point them at [SKILL.md](skills/powerflow/SKILL.md).
+</details>
 
 ## What's inside
 
@@ -57,8 +85,9 @@ Other agents can use it too: point them at [SKILL.md](skills/powerflow/SKILL.md)
 | [`briefs/`](skills/powerflow/briefs) | For a worker, for the rubber duck, and for tidying the library |
 | [`templates/`](skills/powerflow/templates) | `AGENTS.md`, `PRD.md`, `PLAN.md`, a plan per feature, and the library's index |
 
-The plugin also registers [PowerPlan](https://github.com/CynaCons/powerplan) for plans
-(`pip install powerplan-mcp`). PowerFlow works without it.
+PowerFlow works on its own. If you want your agents to write plans through
+[PowerPlan](https://github.com/CynaCons/powerplan), [add it](https://github.com/CynaCons/powerplan#readme)
+separately: `claude mcp add --scope user powerplan -- uvx powerplan-mcp`.
 
 ## Limits
 
