@@ -229,3 +229,84 @@ def test_a_stopped_check_takes_its_children_along(repo):
     repo.flow("proof", ok=False)
     time.sleep(3)
     assert not (repo.root / "late.txt").exists()
+
+
+def test_srs_proof_003_an_unchanged_test_of_the_same_row_does_not_help(repo):
+    repo.write("tests/test_old.py", "def test_srs_io_001_old():\n    assert True\n")
+    request = repo.open(size="M", files="app.py")
+    repo.feature(request)
+    repo.write("tests/test_io.py", "def test_srs_io_001_exports():\n    assert True\n")
+    repo.flow("proof")
+    assert "pass on the old code" in repo.flow("close", ok=False)
+
+
+def test_srs_proof_002_another_worktree_has_its_own_proof(repo, tmp_path):
+    request = repo.open(size="M", files="app.py")
+    repo.feature(request)
+    repo.flow("proof")
+    repo.git("worktree", "add", "-q", str(tmp_path / "b"), "-b", "other")
+    other = type(repo)(tmp_path / "b", repo.home)
+    other.session = "s2"
+    other.flow("proof")
+    assert "1 of 1 verified" in repo.flow("req")
+    assert "closed" in repo.flow("close")
+
+
+def test_srs_proof_002_leftovers_of_tools_are_not_source(repo):
+    (repo.root / ".gitignore").unlink()
+    repo.git("commit", "-qam", "no ignore file")
+    repo.open()
+    repo.write("app.py", "x = 2\n")
+    assert "proven" in repo.flow("proof") and (repo.root / "__pycache__").is_dir()
+    assert "closed" in repo.flow("close")
+
+
+def test_srs_proof_002_without_git(repo):
+    (repo.root / ".git").rename(repo.root.parent / "gone")
+    repo.open()
+    assert "NOT proven" not in repo.flow("proof")
+
+
+def test_srs_proof_002_edits_in_a_submodule(repo, tmp_path):
+    lib = type(repo)(tmp_path / "lib", repo.home)
+    lib.write("lib.py", "y = 1\n")
+    lib.git("init", "-q")
+    lib.git("add", "-A")
+    lib.git("commit", "-qm", "lib")
+    repo.git("-c", "protocol.file.allow=always", "submodule", "add", "-q", str(lib.root), "lib")
+    repo.open()
+    repo.flow("proof")
+    repo.write("lib/lib.py", "y = broken\n")
+    assert "changed after the last proof" in repo.flow("close", ok=False)
+
+
+def test_srs_proof_002_an_observation_expires_with_the_code(repo):
+    request = repo.open(size="M", files="app.py")
+    repo.write("docs/srs/SRS-io.md", "# IO\n\n" + HEAD + row(1, source=request, method="Demo"))
+    repo.write("app.py", "x = 2\n")
+    repo.flow("proof", "--req", "SRS-IO-001", "--note", "started it and saw two")
+    repo.write("app.py", "x = 999\n")
+    repo.flow("proof")
+    assert "observed before the code changed" in repo.flow("close", "--untried", "nothing to test", ok=False)
+
+
+def test_srs_proof_003_names_from_other_languages(repo):
+    import proof
+    from core import Project
+    project = Project(repo.root)
+    names = ["src/__tests__/two.js", "src/SaveTest.java", "src/SaveTests.cs", "tests/helper.py", "src/Latest.java"]
+    assert [proof.runnable(project, n) for n in names] == [True, True, True, False, False]
+
+
+def test_srs_proof_004_tests_lost_after_a_red_start(repo):
+    repo.write("tests/test_app.py", "def test_a():\n    pass\ndef test_b():\n    pass\ndef test_c():\n    assert 0\n")
+    repo.flow("proof", ok=False)
+    repo.open()
+    repo.write("tests/test_app.py", "def test_a():\n    pass\n")
+    repo.flow("proof")
+    assert "1 fewer tests" in repo.flow("close", ok=False)
+
+
+def test_a_broken_table_line_is_no_crash(repo):
+    repo.write("docs/srs/SRS-io.md", HEAD + "|\n" + row(1))
+    assert "0 of 1 verified" in repo.flow("req")

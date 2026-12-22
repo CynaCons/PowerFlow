@@ -39,6 +39,10 @@ DEFAULTS = {
 }
 
 
+# What tools leave behind in any project. Never source, whether or not the project ignores it.
+DEBRIS = ("__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", ".hypothesis")
+
+
 class Refusal(Exception):
     """The engine says no. The message tells the agent what to do about it."""
 
@@ -120,30 +124,42 @@ class Project:
             yield env
 
     def _add_all(self, env: dict) -> None:
-        skip: list[str] = []
+        skip = [f":(exclude,glob)**/{name}/**" for name in DEBRIS]
         while True:
             try:
                 git(self.root, "add", "-A", "--", ".", *skip, env=env)
                 return
             except RuntimeError as error:  # a nested repository that has no commit yet can't be added
                 nested = re.search(r"'(.+?)/?' does not have a commit checked out", str(error))
-                if not nested or len(skip) > 20:
+                if not nested or len(skip) > 20 + len(DEBRIS):
                     raise
                 skip.append(f":(exclude){nested.group(1)}")
 
     def fingerprint(self) -> str:
         """Content hash of the project without the plan, the requirements and PowerFlow's own files."""
-        if not self.is_git:
-            return self._walk_hash()
-        with self._index() as env:
-            git(self.root, "rm", "-rfq", "--cached", "--ignore-unmatch", "--", self.config["plan"],
-                ".powerflow", self.config["requirements"], env=env)
-            return git(self.root, "write-tree", env=env)
+        return digest(self.content())
 
-    def _walk_hash(self) -> str:
-        seen = hashlib.sha256()
-        skip = {".git", ".powerflow", "node_modules", ".venv", "venv", "__pycache__", "dist", "build"}
-        count = 0
+    def content(self) -> dict[str, str]:
+        """Every project file with a mark of its content."""
+        if not self.is_git:
+            return self._walk()
+        out = {}
+        with self._index() as env:
+            listed = git(self.root, "ls-files", "-s", env=env)
+        for line in listed.splitlines():
+            mark, name = line.split("\t", 1)
+            if name == self.config["plan"] or name.startswith((".powerflow/", self.config["requirements"].rstrip("/") + "/")):
+                continue
+            if mark.startswith("160000"):  # a submodule: git records its commit, not the edits inside it
+                inner = Project(self.root / name)
+                if inner.root == (self.root / name).resolve():
+                    mark += digest(inner.content())
+            out[name] = mark
+        return out
+
+    def _walk(self) -> dict[str, str]:
+        out = {}
+        skip = {".git", ".powerflow", "node_modules", ".venv", "venv", "dist", "build", *DEBRIS}
         for base, dirs, files in os.walk(self.root):
             dirs[:] = sorted(d for d in dirs if d not in skip)
             for name in sorted(files):
@@ -151,11 +167,10 @@ class Project:
                 if path == self.plan:
                     continue
                 stat = path.stat()
-                seen.update(f"{path.relative_to(self.root)}|{stat.st_size}|{stat.st_mtime_ns}\n".encode())
-                count += 1
-                if count >= 20000:
-                    return seen.hexdigest()
-        return seen.hexdigest()
+                out[path.relative_to(self.root).as_posix()] = f"{stat.st_size}|{stat.st_mtime_ns}"
+                if len(out) >= 20000:
+                    return out
+        return out
 
     def snapshot(self, name: str) -> str:
         """Keep the working tree as a commit under refs/powerflow/, which is never pushed by default."""
@@ -188,6 +203,10 @@ class Project:
 
 
 # --- files -----------------------------------------------------------------
+
+def digest(content: dict[str, str]) -> str:
+    return hashlib.sha256("\n".join(f"{k}|{v}" for k, v in sorted(content.items())).encode()).hexdigest()
+
 
 def matches(name: str, patterns) -> bool:
     for pattern in patterns:

@@ -178,6 +178,8 @@ def merge(project: Project, session: str, first: str, second: str, text: str) ->
     if state["merges_left"] < 1:
         raise Refusal(f"At most {MERGES} merges per sleep. Large rewrites are how memories get lost.")
     a, b = (read_json(path_of(project, x), {}) for x in (first, second))
+    if first == second:
+        raise Refusal("Merging needs two different lessons.")
     if len(text) > 240:
         raise Refusal("Keep the merged lesson under 240 characters.")
     kept = {**a, "text": text, "strength": max(a["strength"], b["strength"]),

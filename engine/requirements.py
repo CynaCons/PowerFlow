@@ -38,7 +38,7 @@ class Row:
 
 def split(line: str) -> list[str]:
     parts = re.split(r"(?<!\\)\|", line.strip())
-    return [c.strip().replace("\\|", "|") for c in parts[1:-1 if parts[-1] == "" else None]]
+    return [c.strip().replace("\\|", "|") for c in parts[1:-1 if parts[-1] == "" else None]] or [""]
 
 
 def folder(project: Project) -> Path:

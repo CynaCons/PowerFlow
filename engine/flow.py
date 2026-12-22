@@ -91,7 +91,7 @@ def do_proof(project, session, a):
         if len(a.note.split()) < 4:
             raise Refusal("Say what you did and what you saw, in --note.")
         notes = proof.notes(project)
-        notes[a.req] = {"at": now(), "note": a.note, "method": row.method, "request": meta.get("id", "")}
+        notes[a.req] = {"at": now(), "note": a.note, "method": row.method, "request": meta.get("id", ""), "of": project.fingerprint()}
         write_json(project.local / "notes.json", notes)
         log(project, "noted", session, requirement=a.req, note=a.note)
         found = req.rows(project)

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import json
 import os
 import re
@@ -15,9 +16,14 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import requirements as req
-from core import Project, Refusal, git, log, new_id, now, read_json, write_json
+from core import DEFAULTS, Project, Refusal, digest, git, log, new_id, now, read_json, write_json
 
-TEST_FILE = re.compile(r"(^|/)(test_[^/]*|[^/]*(\.test|\.spec|_test)\.[^/]+)$")
+TEST_FILE = re.compile(r"(^|/)(test_[^/]*|[^/]*(\.test|\.spec|_test)\.[^/]+|__tests__/.+|[^/]*Tests?\.(java|kt|cs))$")
+
+
+def runnable(project: Project, name: str) -> bool:
+    """A file the test tool can be pointed at, not a helper next to it. A project's own patterns are taken at their word."""
+    return project.is_test(name) and bool(TEST_FILE.search(name) or project.config["tests"] != DEFAULTS["tests"])
 
 
 def run(project: Project, name: str, check: dict, where: Path, tests: list[str] | None = None) -> dict:
@@ -97,20 +103,22 @@ def prove(project: Project, session: str, intent: str, only: list[str] | None = 
     unknown = [n for n in only or [] if n not in checks]
     if unknown:
         raise Refusal(f"No check named {', '.join(unknown)}. Known: {', '.join(checks)}.")
-    before = project.fingerprint()
+    before = project.content()
     results = [run(project, n, c, project.root) for n, c in checks.items() if not only or n in only]
-    after = project.fingerprint()
+    after = project.content()
+    moved = sorted(f for f in {*before, *after} if before.get(f) != after.get(f))
     from learning import reflexes_broken  # reflexes run with every proof
     broken = reflexes_broken(project, None)
-    record = {"id": new_id("PRF"), "at": now(), "intent": intent, "fingerprint": after,
+    record = {"id": new_id("PRF"), "at": now(), "intent": intent, "fingerprint": digest(after),
               "complete": not only or set(only) == set(checks), "results": results, "reflexes": broken,
-              "moved": before != after,
-              "ok": all(r["exit"] == 0 for r in results) and not broken and before == after}
+              "moved": moved,
+              "ok": all(r["exit"] == 0 for r in results) and not broken and not moved}
     write_json(project.local / "proofs" / f"{record['id']}.{intent or 'none'}.json", record)
     log(project, "proof", session, intent=intent, id=record["id"], ok=record["ok"], tests=count(record),
         checks={r["check"]: r["exit"] for r in results}, seconds=sum(r["seconds"] for r in results))
     if record["complete"]:
-        write_json(project.local / "last-proof.json", record)
+        for path in last_paths(project):
+            write_json(path, record)
         found = req.rows(project)
         req.link(found, tests_of(record))
         req.sync(project, found, notes(project))
@@ -131,8 +139,14 @@ def proofs(project: Project, intent: str) -> list[dict]:
     return sorted(found, key=lambda p: p["at"])
 
 
+def last_paths(project: Project) -> list[Path]:
+    """The last full proof of this worktree, and of any worktree for one that has none yet."""
+    here = hashlib.sha256(str(project.root).encode()).hexdigest()[:12]
+    return [project.local / "last-proof" / f"{here}.json", project.local / "last-proof.json"]
+
+
 def last_full(project: Project) -> dict:
-    return read_json(project.local / "last-proof.json", {})
+    return next((r for p in last_paths(project) if (r := read_json(p, {}))), {})
 
 
 def notes(project: Project) -> dict:
@@ -202,6 +216,6 @@ def in_a_copy(project: Project, commit: str, files: list[str]) -> list[dict]:
                 shutil.copy2(source, target)
             elif target.is_file():
                 target.unlink()
-        run_these = [f for f in changed_tests if TEST_FILE.search(f) and (project.root / f).is_file()]
+        run_these = [f for f in changed_tests if runnable(project, f) and (project.root / f).is_file()]
         return [run(project, n, c, where, run_these) for n, c in project.config["checks"].items()
                 if c.get("counterfactual", True)]

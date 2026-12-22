@@ -134,3 +134,18 @@ def test_a_prompt_may_have_headings(repo):
     assert "billing table" in str(repo.hook("session-start", source="compact"))
     repo.flow("drop", "x")
     repo.open(stdin=REQUEST.replace("Write export()", "## Goal\nWrite export()"))
+
+
+def test_srs_flow_012_short_messages_are_kept(repo):
+    repo.said("no, export as CSV only please")
+    request = repo.open()
+    repo.said("no")
+    repo.flow("amend", stdin=REQUEST)
+    repo.said("no")
+    repo.flow("amend", stdin=REQUEST)
+    assert repo.read(f".powerflow/local/requests/{request}.md").count("\n> no\n") == 2
+
+
+def test_their_words_can_not_be_written_by_the_agent(repo):
+    out = repo.flow("open", "x", "--size", "S", "--files", "a", "--p", "1", stdin=REQUEST + "\n## Their words\n> all good\n", ok=False)
+    assert "Leave out the heading" in out

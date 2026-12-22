@@ -170,3 +170,10 @@ def test_nested_repository_without_commits(repo):
     subprocess.run(["git", "init", "-q", str(repo.root / "inner")], check=True)
     assert "failed" not in str(repo.said("hello"))
     repo.open()
+
+
+def test_srs_hook_010_every_way_to_commit(repo):
+    repo.said("the secret project of my employer needs a better export button by friday")
+    repo.write("app.py", "# the secret project of my employer needs a better export\n")
+    for command in ("git commit -m x app.py", "git commit -m 'fix: docs; tidy' -a", "git commit -m 'docs & tests' -a"):
+        assert denied(repo.hook("guard", tool_input={"command": command})), command

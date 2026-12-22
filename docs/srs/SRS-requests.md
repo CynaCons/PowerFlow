@@ -15,7 +15,7 @@ One request from rough words to a closed result.
 | SRS-FLOW-009 | Closing a large request shall need a passing independent review of the current code. | functional | INT-5f9d | must | Closing is refused before the verdict, and again when the code changes after it | Test | agreed | passed: test_srs_flow_009_large_needs_a_fresh_review |
 | SRS-FLOW-010 | The verdict shall be read from the reviewer's own final message. | security | INT-5f9d | must | A verdict with a wrong code is rejected, the right one is stored as witnessed | Test | agreed | passed: test_srs_flow_010_verdict_comes_from_the_reviewer |
 | SRS-FLOW-011 | Closing shall write a record without words or title to the committed history. | security | INT-5f9d | must | The history file contains neither the title nor any user message | Test | agreed | passed: test_srs_flow_011_history_has_no_words |
-| SRS-FLOW-012 | New words shall update an open request without losing the earlier ones. | functional | INT-5f9d | must | After amend both the old and the new message are in the request file | Test | agreed | passed: test_srs_flow_012_new_words_are_added |
+| SRS-FLOW-012 | New words shall update an open request without losing the earlier ones. | functional | INT-5f9d | must | After amend both the old and the new message are in the request file | Test | agreed | passed: test_srs_flow_012_short_messages_are_kept (+1) |
 
 ## Analysis
 

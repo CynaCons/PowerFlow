@@ -138,7 +138,7 @@ def guard(project: Project, event: dict) -> dict | None:
             log(project, "refused", session, what="edit of the engine")
             return deny("The engine can't be changed from a project. Propose it as a change to the PowerFlow repository.")
     command = data.get("command", "")
-    if project.config["private_words"] and re.search(r"\bgit\b[^|;&]*\bcommit\b", command) and "POWERFLOW_WORDS_OK=1" not in command:
+    if project.config["private_words"] and re.search(r"\bgit\b.*\bcommit\b", command, re.S) and "POWERFLOW_WORDS_OK=1" not in command:
         leaked = own_words(project, command)
         if leaked:
             log(project, "refused", session, what="commit with the user's words")
@@ -153,8 +153,11 @@ def own_words(project: Project, command: str, run: int = 8) -> str:
     if not said or not project.is_git:
         return ""
     parts = [command, git(project.root, "diff", "--cached", "--unified=0", check=False)]
-    adds = re.search(r"\bgit\b[^|;&]*\badd\b", command)
-    if adds or re.search(r"\bcommit\b[^|;&]*\s(-[a-zA-Z]*a|--all)", command):  # what it will stage has not been staged yet
+    # Read the command loosely. Looking at too much costs nothing, since only the user's own words are refused.
+    adds = re.search(r"\bgit\b.*\badd\b", command, re.S)
+    rest = re.split(r"\bcommit\b", command, maxsplit=1)[-1]
+    paths = any((project.root / word.strip("'\"")).exists() for word in rest.split() if not word.startswith("-"))
+    if adds or paths or re.search(r"\s(-[a-zA-Z]*a|--all)", rest):  # what it will stage has not been staged yet
         parts.append(git(project.root, "diff", "--unified=0", check=False))
     if adds:
         for name in git(project.root, "ls-files", "-o", "--exclude-standard").splitlines()[:500]:

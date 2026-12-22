@@ -79,6 +79,8 @@ def need(project: Project, session: str, request: str = "") -> dict:
 
 def check_body(text: str) -> None:
     missing = [s for s in SECTIONS if not section(text, s)]
+    if re.search(r"^##[ \t]+Their words[ \t]*$", text, flags=re.M):
+        raise Refusal("Leave out the heading '## Their words'. The engine adds the user's messages itself.")
     if missing:
         raise Refusal(f"The request needs these sections filled in: {', '.join(missing)}. Send it on standard input:\n{SHAPE}")
 
@@ -111,8 +113,9 @@ def open_request(project: Project, session: str, title: str, text: str, *, size:
     request = new_id("INT")
     said, before = new_words(project, session), proof.last_full(project)
     meta = {"id": request, "title": title, "state": "open", "size": size, "crew": crew, "builder": builder or crew,
-            "opened": now(), "session": session, "files": [f.strip() for f in files.split(",") if f.strip()], "p": p,
-            "base": project.snapshot(f"{request}/start"), "checks": project.config["checks"], "reviews": [], "tests_before": proof.count(before) if before.get("ok") else 0}
+            "opened": now(), "heard": now(), "session": session, "files": [f.strip() for f in files.split(",") if f.strip()], "p": p,
+            "base": project.snapshot(f"{request}/start"), "checks": project.config["checks"], "reviews": [], "tests_before": proof.count(before),
+            "mark": project.fingerprint()}
     write(folder(project) / f"{request}.md", f"# {request}: {title}\n\n{text.strip()}\n\n## Their words\n"
           + ("\n\n".join("> " + w.replace("\n", "\n> ") for w in said) or "(not captured)") + "\n")
     save(project, meta)
@@ -126,9 +129,11 @@ def amend(project: Project, session: str, meta: dict, text: str) -> None:
     check_body(text)
     old = body(project, meta["id"])
     their = old[old.index("## Their words"):]
-    more = [r["words"] for r in ledger(project) if r["event"] == "said" and r["session"] == session and r["at"] >= meta["opened"]]
-    extra = "".join(f"\n> {w}\n" for w in (m.replace("\n", "\n> ") for m in more) if f"> {w}" not in their)
+    more = [r["words"] for r in ledger(project) if r["event"] == "said" and r["session"] == session and r["at"] > meta.get("heard", meta["opened"])]
+    extra = "".join(f"\n> {w}\n" for w in (m.replace("\n", "\n> ") for m in more))
     write(folder(project) / f"{meta['id']}.md", f"# {meta['id']}: {meta['title']}\n\n{text.strip()}\n\n{their.rstrip()}\n{extra}")
+    meta["heard"] = now()
+    save(project, meta)
     log(project, "amended", session, request=meta["id"])
 
 
@@ -212,7 +217,8 @@ def blockers(project: Project, meta: dict, fewer: str = "") -> list[str]:
     if not last:
         out.append("Nothing is proven yet. Run flow proof.")
     elif last["moved"]:
-        out.append("The project changed while the checks ran, so the proof is about neither version. Run flow proof again when nothing is editing.")
+        out.append(f"The project changed while the checks ran ({', '.join(last['moved'][:3])}), so the proof is about neither version. "
+                   "If the checks write that file, add it to .gitignore. Then run flow proof again.")
     elif not last["ok"]:
         out.append("The last proof failed. Fix the first error, then run flow proof once.")
     elif last["fingerprint"] != mark:
@@ -224,7 +230,8 @@ def blockers(project: Project, meta: dict, fewer: str = "") -> list[str]:
         out.append(f"This is no longer small: {len(source)} files, {sum(source.values())} lines. "
                    "Run flow size M, then add the requirements and tests it needs.")
     if last and not fewer:
-        lost = meta["tests_before"] - proof.count(last)
+        before = [proof.count(p) for p in done if p["fingerprint"] == meta.get("mark")]  # proven after opening, before any change
+        lost = max(meta["tests_before"], *before, 0) - proof.count(last)
         if lost > 0:
             out.append(f"{lost} fewer tests pass than before this request. Bring them back, or close with --fewer-tests \"why\".")
     if size in "ML":
@@ -247,6 +254,8 @@ def blockers(project: Project, meta: dict, fewer: str = "") -> list[str]:
                 how = (f"put {row.id} in the name of the test that proves it" if row.method.lower() == "test"
                        else f'record it with flow proof --req {row.id} --note "what you saw"')
                 out.append(f"{row.id} is not verified: {how}.")
+            elif row.method.lower() != "test" and notes[row.id].get("of") != mark:
+                out.append(f"{row.id} was observed before the code changed. Look again, then record it with flow proof --req {row.id} --note \"...\".")
     if size == "L":
         good = [r for r in meta["reviews"] if r["of"] == mark]
         if not good or good[-1]["verdict"] != "PASS":
@@ -297,19 +306,22 @@ def tests_that_prove_nothing(project: Project, meta: dict, files: list[str], the
             and r.id not in req.ids_in(project, there)]
     if not rows:
         return []
-    if not any(proof.TEST_FILE.search(f) and project.is_test(f) for f in files):
+    if not any(proof.runnable(project, f) for f in files):
         return ["No test file changed, so nothing new is proven. If your tests live somewhere unusual, add the pattern to "
                 '"tests" in .powerflow/config.json. If they sit inside the source files, close with --untried "why".']
-    old = proof.in_a_copy(project, meta["base"], files)
     passed = lambda results: {(t["group"], t["name"]) for r in results for t in r["tests"] if t["status"] == "passed"}
-    req.link(rows, proof.tests_of(proof.last_full(project)))
+    old = passed(proof.in_a_copy(project, meta["base"], files))
+    again = proof.in_a_copy(project, project.snapshot(f"{meta['id']}/control"), files)
+    control, ran = passed(again), {(t["group"], t["name"]) for r in again for t in r["tests"]}
+    mark = [p for p in proof.proofs(project, meta["id"]) if p["complete"]][-1]
+    req.link(rows, proof.tests_of(mark))
     mine = {r.id: {(t["group"], t["name"]) for t in r.tests if t["status"] == "passed"} for r in rows}
-    empty = [r for r in rows if mine[r.id] <= passed(old)]
+    # A test that did not run in the copy sits in a file this request left alone, so it can't show the change.
+    empty = [r for r in rows if ran and (not mine[r.id] & ran or mine[r.id] & control and mine[r.id] & control <= old)]
     if empty:
         return [f"{r.id}: its tests also pass on the old code ({r.tests[0]['name']}), so they don't prove this change. "
                 f"Write one that fails without it. If the row describes what already worked: --already-there \"{r.id} because ...\"."
                 for r in empty]
-    control = passed(proof.in_a_copy(project, project.snapshot(f"{meta['id']}/control"), files))
     lost = [r.id for r in rows if not mine[r.id] & control]
     if lost:
         return [f"The tests for {', '.join(lost)} can't run in a clean copy, not even with the new code, so failing on the old code "
