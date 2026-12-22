@@ -7,7 +7,7 @@ import learning
 import proof
 import requirements as req
 from core import (Project, Refusal, ledger, load_session, log, matches, new_id, now, read_json, save_session,
-                  section, write, write_json)
+                  write, write_json)
 
 SIZES = {"S": "small", "M": "a feature", "L": "large or risky"}
 SECTIONS = ["Said", "Implied", "Assumed", "Done when", "Working prompt"]
@@ -21,6 +21,13 @@ What you decided for them, and how to change it.
 - One observable result per line.
 ## Working prompt
 The full brief you or a worker will follow: goal, context with path:line, limits, how to verify."""
+
+
+def section(text: str, title: str) -> str:
+    """One part of a request. Only the request's own headings end it, so a prompt may have headings of its own."""
+    names = "|".join(re.escape(s) for s in (*SECTIONS, "Their words"))
+    found = re.search(rf"^##[ \t]+{re.escape(title)}[ \t]*\n(.*?)(?=^##[ \t]+(?:{names})[ \t]*$|\Z)", text, flags=re.S | re.M)
+    return found.group(1).strip() if found else ""
 
 
 def folder(project: Project):
@@ -102,10 +109,10 @@ def open_request(project: Project, session: str, title: str, text: str, *, size:
         raise Refusal(f"{busy['id']} is still open in this session. Close it, or set it aside with flow park.")
     check_body(text)
     request = new_id("INT")
-    said = new_words(project, session)
+    said, before = new_words(project, session), proof.last_full(project)
     meta = {"id": request, "title": title, "state": "open", "size": size, "crew": crew, "builder": builder or crew,
             "opened": now(), "session": session, "files": [f.strip() for f in files.split(",") if f.strip()], "p": p,
-            "base": project.snapshot(f"{request}/start"), "checks": project.config["checks"], "reviews": []}
+            "base": project.snapshot(f"{request}/start"), "checks": project.config["checks"], "reviews": [], "tests_before": proof.count(before) if before.get("ok") else 0}
     write(folder(project) / f"{request}.md", f"# {request}: {title}\n\n{text.strip()}\n\n## Their words\n"
           + ("\n\n".join("> " + w.replace("\n", "\n> ") for w in said) or "(not captured)") + "\n")
     save(project, meta)
@@ -157,7 +164,7 @@ VERDICT {code} CHANGES"""
 
 def verdict(project: Project, session: str, text: str, witnessed: bool, who: str) -> str:
     """Read a verdict from a reviewer's own message."""
-    found = re.findall(r"VERDICT (RV-[0-9a-f]{4}) (PASS|CHANGES)\s*$", text.strip())
+    found = re.findall(r"VERDICT (RV-[0-9a-f]+) (PASS|CHANGES)\W*$", text.strip())
     meta = next((m for m in all_open(project) if found and m.get("review_code") == found[-1][0]), None)
     if not meta:
         raise Refusal("No verdict for an open review. The last line must be the VERDICT line from the brief.")
@@ -204,6 +211,8 @@ def blockers(project: Project, meta: dict, fewer: str = "") -> list[str]:
     last = done[-1] if done else {}
     if not last:
         out.append("Nothing is proven yet. Run flow proof.")
+    elif last["moved"]:
+        out.append("The project changed while the checks ran, so the proof is about neither version. Run flow proof again when nothing is editing.")
     elif not last["ok"]:
         out.append("The last proof failed. Fix the first error, then run flow proof once.")
     elif last["fingerprint"] != mark:
@@ -214,9 +223,8 @@ def blockers(project: Project, meta: dict, fewer: str = "") -> list[str]:
     if size == "S" and (len(source) > limit["files"] or sum(source.values()) > limit["lines"]):
         out.append(f"This is no longer small: {len(source)} files, {sum(source.values())} lines. "
                    "Run flow size M, then add the requirements and tests it needs.")
-    earlier = [p for p in proof.proofs(project) if p["complete"] and p["ok"] and p["at"] < meta["opened"]]
-    if last and earlier and not fewer:
-        lost = proof.count(earlier[-1]) - proof.count(last)
+    if last and not fewer:
+        lost = meta["tests_before"] - proof.count(last)
         if lost > 0:
             out.append(f"{lost} fewer tests pass than before this request. Bring them back, or close with --fewer-tests \"why\".")
     if size in "ML":
@@ -224,7 +232,12 @@ def blockers(project: Project, meta: dict, fewer: str = "") -> list[str]:
         if not found:
             out.append(f"No requirement names {meta['id']} as its Source. Add rows to {project.config['requirements']}/SRS-<feature>.md: "
                        f"| {' | '.join(req.COLUMNS)} |")
-        out += req.analyse(project, found)
+        out += req.odd_ids(project) + req.analyse(project, found)
+        by_test = [r for r in found if r.method.lower() == "test"]
+        if by_test and last and not proof.tests_of(last):
+            out.append("The checks leave no test report, so no test can be traced to a requirement. Make the test command in "
+                       ".powerflow/config.json write JUnit XML to {junit}.")
+            found = [r for r in found if r not in by_test]
         req.link(found, proof.tests_of(last))
         notes = proof.notes(project)
         for row in found:
@@ -242,12 +255,12 @@ def blockers(project: Project, meta: dict, fewer: str = "") -> list[str]:
     return out
 
 
-def close(project: Project, session: str, meta: dict, fewer: str = "", skip_old_code: str = "") -> dict:
+def close(project: Project, session: str, meta: dict, fewer: str = "", there: str = "", untried: str = "") -> dict:
     stop = blockers(project, meta, fewer)
     changed = project.changed(meta["base"])
     files = list(changed)
-    if not stop and meta["size"] in "ML" and project.is_git and source_changed(project, files) and not skip_old_code:
-        stop = tests_that_prove_nothing(project, meta, files)
+    if not stop and meta["size"] in "ML" and project.is_git and source_changed(project, files) and not untried:
+        stop = tests_that_prove_nothing(project, meta, files, there)
         meta["exam"] = not stop
     if stop:
         log(project, "not closed", session, request=meta["id"], reasons=len(stop))
@@ -256,7 +269,7 @@ def close(project: Project, session: str, meta: dict, fewer: str = "", skip_old_
     last = [p for p in proof.proofs(project, meta["id"]) if p["complete"]][-1]
     final = project.snapshot(f"{meta['id']}/end")
     meta.update(state="closed", closed=now(), surprise=score, why=why, end=final, proof=last["id"],
-                fewer_tests=fewer, skip_old_code=skip_old_code)
+                reasons={k: v for k, v in {"fewer tests": fewer, "already there": there, "not tried on the old code": untried}.items() if v})
     save(project, meta)
     rows = [r.id for r in req.rows(project) if r.source and meta["id"] in r.source]
     # Committed, so it survives a throwaway machine. No words and no title in it.
@@ -278,19 +291,30 @@ def source_changed(project: Project, files: list[str]) -> bool:
     return any(not project.is_test(f) and not f.endswith(".md") for f in files)
 
 
-def tests_that_prove_nothing(project: Project, meta: dict, files: list[str]) -> list[str]:
-    results = proof.without_the_change(project, meta["base"], files)
-    before = {(t["group"], t["name"]) for r in results for t in r["tests"] if t["status"] == "passed"}
-    if not any(r["tests"] for r in results):  # no report to read: the exit code has to do
-        if results and all(r["exit"] == 0 for r in results):
-            return ["The tests also pass on the old code, so they don't prove this change. Add one that fails without it."]
+def tests_that_prove_nothing(project: Project, meta: dict, files: list[str], there: str) -> list[str]:
+    """An experiment with a control: the new tests have to fail on the old code and pass on the new, in the same kind of copy."""
+    rows = [r for r in req.rows(project) if r.live and r.source and meta["id"] in r.source and r.method.lower() == "test"
+            and r.id not in req.ids_in(project, there)]
+    if not rows:
         return []
-    last = [p for p in proof.proofs(project, meta["id"]) if p["complete"]][-1]
-    found = [r for r in req.rows(project) if r.live and r.source and meta["id"] in r.source and r.method.lower() == "test"]
-    req.link(found, proof.tests_of(last))
-    return [f"{r.id}: its tests also pass on the old code ({r.tests[0]['name']}). They don't prove this change. "
-            "Write one that fails without it. If the behaviour already existed, say so with --already-there \"why\"."
-            for r in found if all((t["group"], t["name"]) in before for t in r.tests)]
+    if not any(proof.TEST_FILE.search(f) and project.is_test(f) for f in files):
+        return ["No test file changed, so nothing new is proven. If your tests live somewhere unusual, add the pattern to "
+                '"tests" in .powerflow/config.json. If they sit inside the source files, close with --untried "why".']
+    old = proof.in_a_copy(project, meta["base"], files)
+    passed = lambda results: {(t["group"], t["name"]) for r in results for t in r["tests"] if t["status"] == "passed"}
+    req.link(rows, proof.tests_of(proof.last_full(project)))
+    mine = {r.id: {(t["group"], t["name"]) for t in r.tests if t["status"] == "passed"} for r in rows}
+    empty = [r for r in rows if mine[r.id] <= passed(old)]
+    if empty:
+        return [f"{r.id}: its tests also pass on the old code ({r.tests[0]['name']}), so they don't prove this change. "
+                f"Write one that fails without it. If the row describes what already worked: --already-there \"{r.id} because ...\"."
+                for r in empty]
+    control = passed(proof.in_a_copy(project, project.snapshot(f"{meta['id']}/control"), files))
+    lost = [r.id for r in rows if not mine[r.id] & control]
+    if lost:
+        return [f"The tests for {', '.join(lost)} can't run in a clean copy, not even with the new code, so failing on the old code "
+                "means nothing. Often a file that git ignores is missing. Fix that, or close with --untried \"why\"."]
+    return []
 
 
 def drop(project: Project, session: str, meta: dict, why: str) -> None:

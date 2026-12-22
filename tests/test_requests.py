@@ -126,3 +126,11 @@ def test_park_and_drop(repo):
     repo.flow("resume", request)
     repo.flow("drop", "not needed")
     assert meta(repo, request)["state"] == "dropped"
+
+
+def test_a_prompt_may_have_headings(repo):
+    text = REQUEST + "## Limits\nNever touch the billing table.\n"
+    repo.open(stdin=text)
+    assert "billing table" in str(repo.hook("session-start", source="compact"))
+    repo.flow("drop", "x")
+    repo.open(stdin=REQUEST.replace("Write export()", "## Goal\nWrite export()"))

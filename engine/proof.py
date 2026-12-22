@@ -6,6 +6,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -29,19 +30,38 @@ def run(project: Project, name: str, check: dict, where: Path, tests: list[str] 
             for key, value in fill.items():
                 text = text.replace("{" + key + "}", value)
             return text
-        paths = [str(where), str(where / "src"), os.environ.get("PYTHONPATH", "")]
+        paths = [str(where), str(where / "src")]
+        if where != project.root:
+            paths += installed_here(project.root, where, project.config["links"])
+        paths.append(os.environ.get("PYTHONPATH", ""))
         env = {**os.environ, "POWERFLOW_STEPS": str(steps), "PYTHONPATH": os.pathsep.join(p for p in paths if p),
                **{k: put(v) for k, v in check.get("env", {}).items()}}
         began = time.monotonic()
         try:
-            done = subprocess.run(put(command), shell=True, cwd=where, env=env, stdin=subprocess.DEVNULL,
-                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
-                                  errors="replace", timeout=check.get("timeout", project.config["timeout"]))
-            code, output = done.returncode, done.stdout
+            code, output = shell(put(command), where, env, check.get("timeout", project.config["timeout"]))
         except subprocess.TimeoutExpired as late:
-            code, output = 124, f"{late.output or ''}\nStopped after {late.timeout:.0f} s."
+            code, output = 124, f"{late.output}\nStopped after {late.timeout:.0f} s."
         return {"check": name, "run": command, "exit": code, "seconds": round(time.monotonic() - began, 1),
                 "tests": read_junit(project, report), "steps": read_steps(steps), "tail": output[-1500:]}
+
+
+def shell(command: str, where: Path, env: dict, limit: float) -> tuple[int, str]:
+    """Run a command line. When it takes too long, stop it together with everything it started."""
+    windows = os.name == "nt"
+    work = subprocess.Popen(command, shell=True, cwd=where, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT, start_new_session=not windows)
+    try:
+        output, _ = work.communicate(timeout=limit)
+    except subprocess.TimeoutExpired as late:
+        if windows:
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(work.pid)], capture_output=True)
+        else:
+            with contextlib.suppress(ProcessLookupError):
+                os.killpg(work.pid, signal.SIGKILL)
+        output, _ = work.communicate()
+        late.output = output.decode("utf-8", "replace")
+        raise
+    return work.returncode, output.decode("utf-8", "replace")
 
 
 def read_junit(project: Project, path: Path) -> list[dict]:
@@ -84,12 +104,13 @@ def prove(project: Project, session: str, intent: str, only: list[str] | None = 
     broken = reflexes_broken(project, None)
     record = {"id": new_id("PRF"), "at": now(), "intent": intent, "fingerprint": after,
               "complete": not only or set(only) == set(checks), "results": results, "reflexes": broken,
-              "changed_itself": before != after,
-              "ok": all(r["exit"] == 0 for r in results) and not broken}
-    write_json(project.local / "proofs" / f"{record['id']}.json", record)
+              "moved": before != after,
+              "ok": all(r["exit"] == 0 for r in results) and not broken and before == after}
+    write_json(project.local / "proofs" / f"{record['id']}.{intent or 'none'}.json", record)
     log(project, "proof", session, intent=intent, id=record["id"], ok=record["ok"], tests=count(record),
         checks={r["check"]: r["exit"] for r in results}, seconds=sum(r["seconds"] for r in results))
     if record["complete"]:
+        write_json(project.local / "last-proof.json", record)
         found = req.rows(project)
         req.link(found, tests_of(record))
         req.sync(project, found, notes(project))
@@ -104,13 +125,14 @@ def count(record: dict) -> int:
     return sum(t["status"] == "passed" for t in tests_of(record))
 
 
-def proofs(project: Project, intent: str | None = None) -> list[dict]:
-    found = [read_json(p, {}) for p in (project.local / "proofs").glob("PRF-*.json")]
-    return sorted((p for p in found if intent is None or p["intent"] == intent), key=lambda p: p["at"])
+def proofs(project: Project, intent: str) -> list[dict]:
+    """All proofs of one request, oldest first. The file name carries the request, so others are not read."""
+    found = [read_json(p, {}) for p in (project.local / "proofs").glob(f"PRF-*.{intent}.json")]
+    return sorted(found, key=lambda p: p["at"])
 
 
 def last_full(project: Project) -> dict:
-    return next((p for p in reversed(proofs(project)) if p["complete"]), {})
+    return read_json(project.local / "last-proof.json", {})
 
 
 def notes(project: Project) -> dict:
@@ -123,24 +145,56 @@ def copy_at(project: Project, commit: str):
     """A throwaway checkout of a snapshot, borrowing installed dependencies from the project."""
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         where = Path(tmp) / project.root.name
-        git(project.root, "worktree", "add", "-q", "--detach", str(where), commit)
+        # The project's own git hooks have no business in a throwaway copy.
+        git(project.root, "-c", f"core.hooksPath={os.devnull}", "worktree", "add", "-q", "--detach", str(where), commit)
+        borrowed = []
         try:
             for name in project.config["links"]:
-                if (project.root / name).is_dir() and not (where / name).exists():
+                source, target = project.root / name, where / name
+                if source.is_dir() and not target.exists():
                     with contextlib.suppress(OSError):  # Windows without the right to link
-                        (where / name).symlink_to(project.root / name, target_is_directory=True)
+                        borrowed.append(target)
+                        borrow(project.root, source, target)
             yield where
         finally:
-            for name in project.config["links"]:
-                if (where / name).is_symlink():
-                    (where / name).unlink()
+            for target in borrowed:  # links only, never what they point to
+                target.unlink() if target.is_symlink() else shutil.rmtree(target, ignore_errors=True)
             git(project.root, "worktree", "remove", "--force", str(where), check=False)
 
 
-def without_the_change(project: Project, base: str, files: list[str]) -> list[dict]:
-    """Run the new tests on the old code. A test that passes there proves nothing about the change."""
+def borrow(root: Path, source: Path, target: Path) -> None:
+    """Link installed packages into the copy. A package that lives in the project itself points at the copy."""
+    if source.name != "node_modules":
+        target.symlink_to(source, target_is_directory=True)
+        return
+    where = target.parent
+    for item in source.iterdir():
+        inner = list(item.iterdir()) if item.name.startswith("@") and item.is_dir() else [item]
+        for package in inner:
+            place = target / package.relative_to(source)
+            place.parent.mkdir(parents=True, exist_ok=True)
+            real = package.resolve()
+            own = real.is_relative_to(root) and not real.is_relative_to(source)
+            place.symlink_to(where / real.relative_to(root) if own else real, target_is_directory=real.is_dir())
+
+
+def installed_here(root: Path, where: Path, links: list[str]) -> list[str]:
+    """Folders of the project that an editable install put on the Python path, inside the copy."""
+    import site
+    folders = [Path(p) for p in site.getsitepackages()]
+    folders += [p for name in links for p in (root / name).glob("**/site-packages") if name != "node_modules"]
+    out = []
+    for path in (p for folder in folders for p in folder.glob("*.pth")):
+        for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+            if line.strip() and not line.startswith("import") and Path(line).is_relative_to(root):
+                out.append(str(where / Path(line).relative_to(root)))
+    return out
+
+
+def in_a_copy(project: Project, commit: str, files: list[str]) -> list[dict]:
+    """Run the request's tests on the code of a snapshot."""
     changed_tests = [f for f in files if project.is_test(f)]
-    with copy_at(project, base) as where:
+    with copy_at(project, commit) as where:
         for name in changed_tests:
             source, target = project.root / name, where / name
             if source.is_file():

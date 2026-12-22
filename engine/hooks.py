@@ -10,7 +10,7 @@ from pathlib import Path
 import learning
 import proof
 import request
-from core import (Project, Refusal, git, ledger, load_session, log, save_session, section, user_home, write_json)
+from core import (Project, Refusal, git, ledger, load_session, log, save_session, user_home, write_json)
 
 FLOW = Path(__file__).resolve().parent / "flow.py"
 START_LIMIT, TURN_LIMIT = 6000, 900
@@ -79,7 +79,7 @@ def session_start(project: Project, event: dict) -> dict | None:
     parts.append(learning.mood(project))
     meta = request.current(project, session)
     if meta:
-        prompt = section(request.body(project, meta["id"]), "Working prompt")
+        prompt = request.section(request.body(project, meta["id"]), "Working prompt")
         parts.append(f"{request_line(project, meta, project.fingerprint())} Written {meta['opened']}. "
                      f"Anything the user said later wins over it.\n{clip(prompt, 1600)}")
     others = [m["id"] for m in request.all_open(project) if m["id"] != meta.get("id")]
@@ -152,8 +152,20 @@ def own_words(project: Project, command: str, run: int = 8) -> str:
     said = [r["words"] for r in ledger(project) if r["event"] == "said"][-200:]
     if not said or not project.is_git:
         return ""
-    diff = git(project.root, "diff", "HEAD", "--unified=0", check=False) + "\n" + git(project.root, "diff", "--cached", "--unified=0", check=False)
-    added = "\n".join(l[1:] for l in diff.splitlines() if l.startswith("+") and not l.startswith("+++"))
+    parts = [command, git(project.root, "diff", "--cached", "--unified=0", check=False)]
+    adds = re.search(r"\bgit\b[^|;&]*\badd\b", command)
+    if adds or re.search(r"\bcommit\b[^|;&]*\s(-[a-zA-Z]*a|--all)", command):  # what it will stage has not been staged yet
+        parts.append(git(project.root, "diff", "--unified=0", check=False))
+    if adds:
+        for name in git(project.root, "ls-files", "-o", "--exclude-standard").splitlines()[:500]:
+            path = project.root / name
+            if path.is_file() and path.stat().st_size < 1_000_000:
+                parts.append("\n".join("+" + l for l in path.read_text(encoding="utf-8", errors="ignore").splitlines()))
+    for name in re.findall(r"(?:-F|--file)[ =]?[\"']?([^\s\"']+)", command):
+        path = project.root / name
+        if path.is_file():
+            parts.append("\n".join("+" + l for l in path.read_text(encoding="utf-8", errors="ignore").splitlines()))
+    added = "\n".join(l[1:] for part in parts[1:] for l in part.splitlines() if l.startswith("+") and not l.startswith("+++"))
     split = lambda t: re.findall(r"\w+", t.lower())
     grams = {}
     for text in said:

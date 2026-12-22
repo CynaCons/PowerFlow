@@ -8,7 +8,8 @@ import learning
 import proof
 import request
 import requirements as req
-from core import Project, ledger, now, read_json, section, write
+from core import Project, ledger, now, read_json, write
+from request import section
 
 
 def every_request(project: Project) -> list[dict]:
@@ -35,6 +36,8 @@ def trace(project: Project, name: str = "") -> str:
                    f"{sum(r['seconds'] for r in p['results']):.0f} s{'' if p['complete'] else ' (partial)'}")
     for r in meta["reviews"]:
         out.append(f"  review     {r['verdict']} by {r['by']}{'' if r['witnessed'] else ' (reported, not seen by the engine)'}")
+    for kind, why in meta.get("reasons", {}).items():
+        out.append(f"  exception  {kind}: {why}")
     if "surprise" in meta:
         out.append(f"  surprise   {meta['surprise']:.2f} {'; '.join(meta['why'])}")
     for row in ledger(project):

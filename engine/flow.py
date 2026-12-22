@@ -11,6 +11,9 @@ A request
   flow brief                      the brief for an independent reviewer
   flow review FILE                a verdict from a reviewer outside this session
   flow close                      everything checked, then closed
+    --already-there "ID why"      a row describes what already worked
+    --untried "why"               the tests can't run on a copy of the old code
+    --fewer-tests "why"           tests were removed on purpose
   flow park | resume ID | drop "why"
 
 What it learns
@@ -26,6 +29,7 @@ Looking
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from pathlib import Path
 
@@ -104,6 +108,8 @@ def do_proof(project, session, a):
             print(f"  failed: {t['name']}")
         if r["exit"]:
             print("  " + r["tail"].strip().replace("\n", "\n  "))
+    if record["moved"]:
+        print("The project changed while the checks ran. Run this again when nothing is editing.")
     for b in record["reflexes"][:10]:
         print(f"reflex {b['id']}: {b['file']}:{b['line']}: {b['message']}")
     print(f"{record['id']}: {'proven' if record['ok'] else 'NOT proven'}" + ("" if record["complete"] else " (some checks only, does not count for closing)"))
@@ -112,11 +118,11 @@ def do_proof(project, session, a):
 
 def do_req(project, session, a):
     found = req.rows(project)
-    if not found:
+    if not found and not req.odd_ids(project):
         raise Refusal(f"No requirement rows in {project.config['requirements']}. Start one with this header:\n| {' | '.join(req.COLUMNS)} |")
     notes = proof.notes(project)
     req.link(found, proof.tests_of(proof.last_full(project)))
-    problems = req.analyse(project, found)
+    problems = req.odd_ids(project) + req.analyse(project, found)
     live = [r for r in found if r.live]
     for r in live:
         print(f"{r.id:<16} {'verified' if req.verified(r, notes) else 'open':<9} {r.requirement[:90]}")
@@ -142,7 +148,7 @@ def do_close(project, session, a):
     meta = request.need(project, session)
     if project.config["checks"] != meta["checks"]:
         print("Note: the checks in config.json changed during this request.")
-    meta = request.close(project, session, meta, fewer=a.fewer_tests, skip_old_code=a.already_there)
+    meta = request.close(project, session, meta, fewer=a.fewer_tests, there=a.already_there, untried=a.untried)
     print(f"{meta['id']} closed. Surprise {meta['surprise']:.2f}" + (f": {'; '.join(meta['why'])}." if meta["why"] else ", as expected."))
     limit = 0.7 if learning.requests_closed(project) <= 5 else 0.5
     if meta["surprise"] >= limit:
@@ -279,7 +285,7 @@ def parser() -> argparse.ArgumentParser:
     verb("req", do_req)
     verb("brief", do_brief)
     verb("review", do_review, ("file", {}), ("--by", {"default": "outside reviewer"}))
-    verb("close", do_close, ("--fewer-tests", opt), ("--already-there", opt))
+    verb("close", do_close, ("--fewer-tests", opt), ("--already-there", opt), ("--untried", opt))
     verb("park", do_park)
     verb("resume", do_resume, ("id", {}))
     verb("drop", do_drop, ("why", {}))
@@ -304,6 +310,9 @@ def main() -> int:
             stream.reconfigure(encoding="utf-8")
     a = parser().parse_args()
     project = Project(a.where)
+    outer = os.environ.get("CLAUDE_PROJECT_DIR")
+    if not project.active and a.verb != "init" and outer and Project(outer).active:
+        project = Project(outer)  # the shell is somewhere inside a submodule or another folder
     try:
         if a.verb != "init":
             ready(project)
@@ -311,6 +320,9 @@ def main() -> int:
     except Refusal as no:
         print(no, file=sys.stderr)
         return 2
+    except RuntimeError as error:  # git said no
+        print(f"PowerFlow stopped: {error}", file=sys.stderr)
+        return 3
 
 
 if __name__ == "__main__":

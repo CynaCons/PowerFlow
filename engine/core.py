@@ -16,6 +16,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 DEFAULTS = {
@@ -24,7 +25,8 @@ DEFAULTS = {
     "requirements": "docs/srs",
     "requirement_id": r"SRS-[A-Z][A-Z0-9]*-\d{3,}",
     "checks": {},               # name -> {"run": command, "only": command for {tests}}; {junit} is a report path
-    "tests": ["tests/**", "test/**", "**/*.test.*", "**/*.spec.*", "**/test_*.py", "**/*_test.*"],
+    "tests": ["**/tests/**", "**/test/**", "**/__tests__/**", "**/*.test.*", "**/*.spec.*", "**/test_*.py", "**/*_test.*",
+              "**/*Test.java", "**/*Tests.cs"],
     "ignore": ["*.lock", "package-lock.json", "dist/**", "build/**"],  # never counted as a surprise
     "links": ["node_modules", ".venv", "venv"],  # borrowed by the throwaway copies the engine tests in
     "small": {"files": 3, "lines": 150},
@@ -44,7 +46,7 @@ class Refusal(Exception):
 # --- git -------------------------------------------------------------------
 
 def git(root: Path, *args: str, env: dict | None = None, check: bool = True) -> str:
-    done = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True,
+    done = subprocess.run(["git", "-C", str(root), "-c", "core.quotepath=off", *args], capture_output=True, text=True,
                           encoding="utf-8", errors="replace", env={**os.environ, **(env or {})})
     if check and done.returncode:
         raise RuntimeError(f"git {args[0]}: {done.stderr.strip()}")
@@ -86,7 +88,7 @@ class Project:
     def init(self) -> bool:
         """Create what is missing. True when the project was not set up before."""
         fresh = not self.active
-        self.local.mkdir(parents=True, exist_ok=True)
+        write(self.local / ".gitignore", "*\n")  # holds on every branch, also where PowerFlow is not set up
         self.home.mkdir(exist_ok=True)
         for folder in {self.home, self.local.parent}:
             ignore = folder / ".gitignore"
@@ -114,8 +116,20 @@ class Project:
                 env["GIT_OBJECT_DIRECTORY"] = tmp
                 env["GIT_ALTERNATE_OBJECT_DIRECTORIES"] = git(
                     self.root, "rev-parse", "--path-format=absolute", "--git-path", "objects")
-            git(self.root, "add", "-A", env=env)
+            self._add_all(env)
             yield env
+
+    def _add_all(self, env: dict) -> None:
+        skip: list[str] = []
+        while True:
+            try:
+                git(self.root, "add", "-A", "--", ".", *skip, env=env)
+                return
+            except RuntimeError as error:  # a nested repository that has no commit yet can't be added
+                nested = re.search(r"'(.+?)/?' does not have a commit checked out", str(error))
+                if not nested or len(skip) > 20:
+                    raise
+                skip.append(f":(exclude){nested.group(1)}")
 
     def fingerprint(self) -> str:
         """Content hash of the project without the plan, the requirements and PowerFlow's own files."""
@@ -178,6 +192,8 @@ class Project:
 def matches(name: str, patterns) -> bool:
     for pattern in patterns:
         pattern = pattern.strip()
+        if name == pattern:  # a real path may hold characters that mean something in a pattern: app/[id]/page.tsx
+            return True
         if pattern.endswith("/"):
             pattern += "**"
         if fnmatch.fnmatch(name, pattern) or (pattern.startswith("**/") and fnmatch.fnmatch(name, pattern[3:])):
@@ -231,13 +247,13 @@ def lock(folder: Path, wait: float = 10.0):
 
 def new_id(prefix: str) -> str:
     """Short and random, so two sessions or two machines never hand out the same one."""
-    return f"{prefix}-{secrets.token_hex(2)}"
+    return f"{prefix}-{secrets.token_hex(3)}"
 
 
 # --- the ledger --------------------------------------------------------------
 
 def now() -> str:
-    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
 
 
 def log(project: Project, event: str, session: str = "", **data) -> None:
@@ -321,8 +337,3 @@ that would be costly to miss, not descriptions of the code.
 ## Conventions
 
 """
-
-
-def section(text: str, title: str) -> str:
-    found = re.search(rf"^##\s+{re.escape(title)}\s*\n(.*?)(?=^##\s|\Z)", text, flags=re.S | re.M | re.I)
-    return found.group(1).strip() if found else ""

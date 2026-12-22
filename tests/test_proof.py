@@ -112,5 +112,120 @@ def test_no_checks_is_explained(repo):
 
 
 def test_a_check_that_hangs_is_stopped(repo):
-    repo.config(checks={"slow": {"run": "sleep 20", "timeout": 1}})
+    repo.config(checks={"slow": {"run": "{python} -c \"import time; time.sleep(20)\"", "timeout": 1}})
     assert "exit 124" in repo.flow("proof", ok=False)
+
+
+def test_srs_proof_002_code_that_moves_during_the_checks(repo):
+    repo.config(checks={"test": {"run": "echo y = 1 >> app.py"}})
+    repo.open()
+    assert "changed while the checks ran" in repo.flow("proof", ok=False)
+    assert "about neither version" in repo.flow("close", ok=False)
+
+
+def test_srs_proof_003_a_copy_that_cannot_run_proves_nothing(repo):
+    repo.write(".gitignore", repo.read(".gitignore") + ".env\n")
+    repo.write(".env", "x")
+    repo.write("tests/conftest.py", "import pathlib\npathlib.Path('.env').read_text()\n")
+    request = repo.open(size="M", files="app.py")
+    repo.feature(request)
+    repo.write("tests/test_io.py", "def test_srs_io_001_exports():\n    assert True\n")
+    repo.flow("proof")
+    assert "not even with the new code" in repo.flow("close", ok=False)
+    assert "closed" in repo.flow("close", "--untried", "needs a local .env")
+
+
+def test_srs_proof_003_odd_places_and_names(repo):
+    request = repo.open(size="M", files="app.py")
+    repo.feature(request)
+    (repo.root / "tests/test_io.py").unlink()
+    for name in ("tests/test_ío.py", "pkg/a/tests/test_deep.py"):
+        repo.write(name, "def test_srs_io_001_exports():\n    assert True\n")
+        repo.flow("proof")
+        assert "pass on the old code" in repo.flow("close", ok=False), name
+        (repo.root / name).unlink()
+
+
+def test_srs_proof_003_only_named_rows_are_excused(repo):
+    request = repo.open(size="M", files="app.py")
+    repo.feature(request)
+    path = "docs/srs/SRS-io.md"
+    repo.write(path, repo.read(path) + f"| SRS-IO-002 | The app shall keep x. | functional | {request} | must | x is still one after the change | Test | agreed |  |\n")
+    repo.write("tests/test_keep.py", "import app\ndef test_srs_io_002_keeps():\n    assert app.x == 1\n")
+    repo.flow("proof")
+    assert "SRS-IO-002" in repo.flow("close", "--already-there", "SRS-IO-001 no", ok=False)
+    assert "closed" in repo.flow("close", "--already-there", "SRS-IO-002 it worked before")
+
+
+def test_srs_proof_003_workspace_packages_are_the_old_ones(repo):
+    """node_modules/lib that links into the project has to lead to the old code in the old copy."""
+    from core import Project
+    from proof import copy_at
+    repo.write(".gitignore", "node_modules\n")
+    repo.write("packages/lib/index.js", "old")
+    repo.write("node_modules/other/index.js", "dep")
+    (repo.root / "node_modules/@me").mkdir()
+    (repo.root / "node_modules/@me/lib").symlink_to(repo.root / "packages/lib", target_is_directory=True)
+    project = Project(repo.root)
+    commit = project.snapshot("x")
+    repo.write("packages/lib/index.js", "new")
+    with copy_at(project, commit) as where:
+        assert (where / "node_modules/@me/lib/index.js").read_text() == "old"
+        assert (where / "node_modules/other/index.js").read_text() == "dep"
+    assert repo.read("node_modules/other/index.js") == "dep" and repo.read("packages/lib/index.js") == "new"
+
+
+def test_a_failing_git_hook_does_not_matter(repo):
+    hook = repo.root / ".git/hooks/post-checkout"
+    hook.write_text("#!/bin/sh\nexit 1\n")
+    hook.chmod(0o755)
+    request = repo.open(size="M", files="app.py")
+    repo.feature(request)
+    repo.flow("proof")
+    assert "closed" in repo.flow("close")
+
+
+def test_no_report_is_explained(repo):
+    repo.config(checks={"test": {"run": "exit 0"}})
+    request = repo.open(size="M", files="app.py")
+    repo.feature(request)
+    repo.flow("proof")
+    out = repo.flow("close", ok=False)
+    assert "no test report" in out and "in the name of the test" not in out
+
+
+def test_a_skipped_twin_does_not_block(repo):
+    request = repo.open(size="M", files="app.py")
+    repo.feature(request)
+    repo.write("tests/test_win.py", "import pytest\n@pytest.mark.skip\ndef test_srs_io_001_windows():\n    pass\n")
+    repo.flow("proof")
+    assert "closed" in repo.flow("close")
+
+
+def test_rows_that_are_fine_and_rows_that_are_not_seen(repo):
+    repo.write("docs/srs/SRS-io.md", HEAD + row(1, "The app shall read /etc/app.conf and fast-forward.") + row(2).replace("|  |", "||")
+               + row(3, method="Test (unit)") + row(4).replace("SRS-IO-004", "SRS-USER-AUTH-004"))
+    out = repo.flow("req", ok=False).split("problems")[1]
+    assert "SRS-IO-001" not in out and "SRS-IO-002" not in out
+    assert "SRS-IO-003: Method" in out and "SRS-USER-AUTH-004" in out
+
+
+def test_line_endings_are_kept(repo):
+    path = repo.root / "docs/srs/SRS-io.md"
+    path.parent.mkdir(parents=True)
+    path.write_bytes((HEAD + row(1)).replace("\n", "\r\n").encode())
+    repo.write("tests/test_io.py", "def test_srs_io_001_saves():\n    pass\n")
+    repo.flow("proof")
+    data = path.read_bytes()
+    assert b"passed: test_srs_io_001_saves" in data and data.count(b"\n") == data.count(b"\r\n")
+
+
+def test_a_stopped_check_takes_its_children_along(repo):
+    import sys
+    import time
+    child = "import time, pathlib; time.sleep(3); pathlib.Path('late.txt').write_text('x')"
+    repo.write("slow.py", f"import subprocess, sys\nsubprocess.run([sys.executable, '-c', {child!r}])\n")
+    repo.config(checks={"slow": {"run": f'"{sys.executable}" slow.py', "timeout": 1}})
+    repo.flow("proof", ok=False)
+    time.sleep(3)
+    assert not (repo.root / "late.txt").exists()

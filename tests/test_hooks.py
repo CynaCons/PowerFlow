@@ -106,6 +106,23 @@ def test_srs_hook_010_their_words_stay_home(repo):
     assert denied(repo.hook("guard", tool_input={"command": "git commit -m 'the secret project of my employer needs a better export'"}))
 
 
+def test_srs_hook_010_new_files_and_message_files(repo):
+    repo.said("the secret project of my employer needs a better export button by friday")
+    repo.write("new.md", "the secret project of my employer needs a better export\n")
+    assert denied(repo.hook("guard", tool_input={"command": "git add -A && git commit -m notes"}))
+    repo.write("b.py", "y = 1\n")
+    repo.git("add", "b.py")
+    assert repo.hook("guard", tool_input={"command": "git commit -m notes"}) is None  # new.md is not part of it
+    assert denied(repo.hook("guard", tool_input={"command": "git commit -F new.md"}))
+
+
+def test_srs_hook_010_records_are_ignored_on_every_branch(repo):
+    repo.said("hello there")
+    repo.git("rm", "-rq", "--cached", ".powerflow")
+    (repo.root / ".powerflow/.gitignore").unlink()
+    assert "local" not in repo.git("status", "--porcelain", "-uall")
+
+
 def test_srs_hook_011_a_broken_hook_is_loud_and_harmless(repo):
     repo.said("hello")
     for path in (repo.home / "sessions").iterdir():
@@ -135,8 +152,7 @@ def test_builder_must_show_evidence(repo):
 
 
 def test_works_without_git(tmp_path, bare):
-    import shutil
-    shutil.rmtree(bare.root / ".git")
+    (bare.root / ".git").rename(tmp_path / "gone")
     bare.flow("init")
     bare.said("change it")
     bare.write("app.py", "x = 'longer'\n")
@@ -147,3 +163,10 @@ def test_hook_file_names_every_event():
     from conftest import ROOT
     text = (ROOT / "hooks/hooks.json").read_text()
     assert set(json.loads(text)["hooks"]) == {"SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "SubagentStop", "Stop"}
+
+
+def test_nested_repository_without_commits(repo):
+    import subprocess
+    subprocess.run(["git", "init", "-q", str(repo.root / "inner")], check=True)
+    assert "failed" not in str(repo.said("hello"))
+    repo.open()

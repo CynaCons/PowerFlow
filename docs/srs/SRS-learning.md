@@ -4,7 +4,7 @@ How the engine gets better without drifting.
 
 | ID | Requirement | Type | Source | Priority | Verification criterion | Method | Status | Evidence |
 |---|---|---|---|---|---|---|---|---|
-| SRS-LEARN-001 | Closing shall compare the predicted files and first proof with what happened and give a surprise from 0 to 1. | functional | INT-5f9d | must | A request that went as predicted scores below 0.2, one with only unpredicted files above 0.4 | Test | agreed | passed: test_srs_learn_001_correction_is_a_surprise (+1) |
+| SRS-LEARN-001 | Closing shall compare the predicted files and first proof with what happened and give a surprise from 0 to 1. | functional | INT-5f9d | must | A request that went as predicted scores below 0.2, one with only unpredicted files above 0.4 | Test | agreed | passed: test_srs_learn_001_surprise (+1) |
 | SRS-LEARN-002 | A rule shall be active at once only with a quote found in the user's saved messages. | security | INT-5f9d | must | A made-up quote is refused, a real one gives an active lesson | Test | agreed | passed: test_srs_learn_002_only_real_quotes_make_rules |
 | SRS-LEARN-003 | A guessed lesson shall become active when a second request confirms it. | functional | INT-5f9d | must | It is silent after the first sighting and active after one from another request | Test | agreed | passed: test_srs_learn_003_a_guess_needs_a_second_sighting |
 | SRS-LEARN-004 | Lessons that look like an existing one shall be shown before a new one is added. | functional | INT-5f9d | should | A near duplicate is refused and the existing ID is named | Test | agreed | passed: test_srs_learn_004_near_duplicates_are_shown |

@@ -9,16 +9,16 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from core import Project, write
+from core import Project
 
 COLUMNS = ["ID", "Requirement", "Type", "Source", "Priority", "Verification criterion", "Method", "Status", "Evidence"]
 TYPES = {"functional", "interface", "performance", "safety", "security", "usability", "constraint", "data"}
 PRIORITIES = {"must", "should", "could"}
 METHODS = {"test", "analysis", "review", "demo"}
 STATUSES = {"draft", "agreed", "rejected", "superseded"}
-VAGUE = re.compile(r"\b(fast|quick(?:ly)?|easy|easily|user[- ]friendly|appropriate(?:ly)?|as needed|if possible|"
+VAGUE = re.compile(r"(?<![\w/.-])(fast|quick(?:ly)?|easy|easily|user[- ]friendly|appropriate(?:ly)?|as needed|if possible|"
                    r"etc|and/or|robust|flexible|intuitive|seamless(?:ly)?|efficient(?:ly)?|reasonable|adequate|"
-                   r"sufficient|nice|tbd)\b", re.I)
+                   r"sufficient|nice|tbd)(?![\w/-])", re.I)
 
 
 @dataclass
@@ -37,7 +37,8 @@ class Row:
 
 
 def split(line: str) -> list[str]:
-    return [c.strip().replace("\\|", "|") for c in re.split(r"(?<!\\)\|", line.strip().strip("|"))]
+    parts = re.split(r"(?<!\\)\|", line.strip())
+    return [c.strip().replace("\\|", "|") for c in parts[1:-1 if parts[-1] == "" else None]]
 
 
 def folder(project: Project) -> Path:
@@ -62,6 +63,24 @@ def rows(project: Project) -> list[Row]:
     return out
 
 
+def odd_ids(project: Project) -> list[str]:
+    """Rows of a requirements table whose ID the engine does not recognise, so it would skip them."""
+    pattern, out = re.compile(rf"^(?:{project.config['requirement_id']})$"), []
+    for path in sorted(folder(project).glob("*.md")) if folder(project).is_dir() else []:
+        head = None
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if not line.lstrip().startswith("|"):
+                head = None
+                continue
+            cells = split(line)
+            if head is None:
+                head = cells
+            elif head[0].lower() == "id" and "Requirement" in head and not re.match(r"^:?-*:?$", cells[0]) \
+                    and not pattern.match(cells[0].strip("`*")):
+                out.append(f"{path.name}: '{cells[0]}' is not an ID the engine reads. Pattern: {project.config['requirement_id']}")
+    return out
+
+
 def analyse(project: Project, found: list[Row]) -> list[str]:
     """What a reviewer would send back before reading the content."""
     problems, seen = [], {}
@@ -83,7 +102,8 @@ def analyse(project: Project, found: list[Row]) -> list[str]:
         if vague:
             problems.append(f"{at} says '{vague.group(0)}'. Replace it with something a test can measure.")
         for name, allowed in (("Type", TYPES), ("Priority", PRIORITIES), ("Method", METHODS), ("Status", STATUSES)):
-            if row.cells[name].lower().split(" ")[0] not in allowed:
+            value = row.cells[name].lower()
+            if (value.split(" ")[0] if name == "Status" else value) not in allowed:
                 problems.append(f"{at}: {name} is '{row.cells[name]}', use one of {', '.join(sorted(allowed))}.")
         if not row.source:
             problems.append(f"{at} has no Source. Name the request (INT-…), a parent requirement, or a decision.")
@@ -111,16 +131,19 @@ def evidence(row: Row, notes: dict) -> str:
         return f"{note['method']}, {note['at'][:10]}: {note['note']}" if note else ""
     if not row.tests:
         return ""
-    failed = [t for t in row.tests if t["status"] != "passed"]
+    failed, passed = ([t for t in row.tests if t["status"] == s] for s in ("failed", "passed"))
     if failed:
         return f"FAILED: {failed[0]['name']}"
-    return f"passed: {row.tests[0]['name']}" + (f" (+{len(row.tests) - 1})" if len(row.tests) > 1 else "")
+    if not passed:
+        return "only skipped tests"
+    return f"passed: {passed[0]['name']}" + (f" (+{len(passed) - 1})" if len(passed) > 1 else "")
 
 
 def verified(row: Row, notes: dict) -> bool:
     if row.method.lower() != "test":
         return row.id in notes
-    return bool(row.tests) and all(t["status"] == "passed" for t in row.tests)
+    states = {t["status"] for t in row.tests}  # a test skipped on this platform doesn't undo one that passed
+    return "passed" in states and "failed" not in states
 
 
 def sync(project: Project, found: list[Row], notes: dict) -> int:
@@ -128,7 +151,7 @@ def sync(project: Project, found: list[Row], notes: dict) -> int:
     changed = 0
     for name in {r.file for r in found}:
         path = project.root / name
-        lines = path.read_text(encoding="utf-8").split("\n")
+        lines = path.read_bytes().decode("utf-8").split("\n")  # keeps CRLF files as they are
         before = list(lines)
         for row in (r for r in found if r.file == name and "Evidence" in r.cells and r.live):
             parts = re.split(r"(?<!\\)\|", lines[row.line])
@@ -138,6 +161,6 @@ def sync(project: Project, found: list[Row], notes: dict) -> int:
                 parts[place] = f" {text} " if text else " "
                 lines[row.line] = "|".join(parts)
         if lines != before:
-            write(path, "\n".join(lines))
+            path.write_bytes("\n".join(lines).encode("utf-8"))
             changed += 1
     return changed

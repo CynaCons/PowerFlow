@@ -90,8 +90,10 @@ Take each point seriously, then decide yourself.
 ```bash
 flow proof        # runs the project's checks, once
 flow brief        # L: the brief for a fresh reviewer, powerflow:reviewer if available
-flow close        # lists everything that is missing, or closes
+flow close        # lists everything that is missing, or closes. Commit after this: it writes to .powerflow/
 ```
+
+If the engine didn't see the reviewer's verdict, save the review to a file: `flow review FILE`.
 
 Red: read the first error, fix it, run once more. Start the real thing and look
 at it when users will see the change. Tick the plan with the evidence.
