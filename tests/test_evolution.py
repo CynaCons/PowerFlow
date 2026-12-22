@@ -135,7 +135,7 @@ def test_srs_evo_011_an_agent_that_does_not_run_judges_nothing(exam):
 
 
 @pytest.mark.skipif(os.name == "nt", reason="reads the process list of Linux")
-@pytest.mark.parametrize("how", ["late", "stopped"])
+@pytest.mark.parametrize("how", ["late", signal.SIGTERM, getattr(signal, "SIGHUP", None)])
 def test_srs_evo_012_nothing_keeps_running(exam, how):
     length = f"98{os.getpid()}"  # finds our own process in the list
     alive = lambda: subprocess.run(["pgrep", "-f", f"sleep {length}"], capture_output=True, text=True).stdout.split()
@@ -144,8 +144,8 @@ def test_srs_evo_012_nothing_keeps_running(exam, how):
                             env=exam.env(), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     while not alive():
         time.sleep(0.05)
-    if how == "stopped":
-        work.send_signal(signal.SIGTERM)
+    if how != "late":
+        work.send_signal(how)
     work.wait(120)
     time.sleep(0.5)
     assert not alive()

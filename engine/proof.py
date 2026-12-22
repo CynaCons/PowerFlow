@@ -167,10 +167,6 @@ def baseline(project: Project) -> int:
     return count(before_now(project))
 
 
-def baseline_red(project: Project) -> list[str]:
-    return red(before_now(project))
-
-
 def notes(project: Project) -> dict:
     """Evidence for rows that a test can't verify, by requirement ID."""
     return read_json(project.local / "notes.json", {})

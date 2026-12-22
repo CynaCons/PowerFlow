@@ -17,7 +17,7 @@ Release notes are the closed iterations of [PLAN.md](PLAN.md). The version is
   - what you say about the code is checked before a request is built on it.
 - **Small fixes need less**: two sections instead of five.
 - Before a feature is built, you hear in five lines what was understood.
-- Tests that already failed before a request no longer block it.
+- Tests that already failed on the last commit no longer block a request.
 - Setting broken work aside does not excuse the tests it broke.
 - Checks for Jest and `npm test` are found by themselves.
 - New website and README. PowerFlow is now one of the Power tools.

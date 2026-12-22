@@ -340,9 +340,21 @@ def test_srs_proof_004_another_branch_is_no_baseline(repo):
     assert "closed" in repo.close_small()
 
 
+OLD = "def test_flaky_old_thing():\n    assert 0\n"
+
+
+def old_red(repo):
+    repo.write("tests/test_old.py", OLD)
+    repo.git("add", "-A")
+    repo.git("commit", "-qm", "an old failure")
+
+
 def test_srs_proof_011_old_failures_do_not_block(repo):
-    repo.write("tests/test_old.py", "def test_flaky_old_thing():\n    assert 0\n")
+    old_red(repo)
+    repo.open()
+    repo.write("other.py", "y = 1\n")
     repo.flow("proof", ok=False)
+    repo.flow("park")  # unrelated work that saw the same failure changes nothing
     repo.open()
     repo.write("app.py", "x = 0\n")  # breaks test_x too
     repo.flow("proof", ok=False)
@@ -353,12 +365,15 @@ def test_srs_proof_011_old_failures_do_not_block(repo):
     assert "failed before and still fails" in out and "test_flaky_old_thing" in out
 
 
+@pytest.mark.parametrize("proved", [True, False])
 @pytest.mark.parametrize("way", ["park", "drop"])
-def test_srs_proof_012_setting_work_aside_hides_nothing(repo, way):
+def test_srs_proof_012_setting_work_aside_hides_nothing(repo, way, proved):
     repo.open()
     repo.write("app.py", "x = 0\n")
-    repo.flow("proof", ok=False)
+    if proved:
+        repo.flow("proof", ok=False)
     repo.flow(*{"park": ["park"], "drop": ["drop", "not needed"]}[way])
     repo.open()
+    repo.write("tests/test_more.py", "def test_more():\n    assert 1\n")
     repo.flow("proof", ok=False)
     assert "last proof failed" in repo.flow("close", ok=False)

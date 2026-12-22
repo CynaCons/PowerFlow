@@ -269,7 +269,8 @@ def do_lessons(project, session, a):
 
 
 def do_try(project, session, a):
-    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))  # so the copies are cleaned up when it is stopped
+    for stop in {signal.SIGTERM, getattr(signal, "SIGHUP", signal.SIGTERM)}:
+        signal.signal(stop, lambda *_: sys.exit(143))  # so the copies are cleaned up when it is stopped
     result = replay.replay(project, session, Path(a.folder), learned_from=req_ids(a.learned_from), go=a.go)
     if not a.go:
         print(f"This starts up to {result['runs']} agent runs with: {project.config['agent']}\nPast requests: {', '.join(result['cases'])}\n"

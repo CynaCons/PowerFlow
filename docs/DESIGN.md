@@ -140,7 +140,7 @@ docs/srs/SRS-*.md         requirements tables
 - The hooks and thresholds change only with a release. The project's check
   commands in `config.json` belong to the project, so an agent can change them.
   The closing card says when that happened during a request.
-- Tests that already failed before a request don't block it, and are named on
+- Tests that also fail on the last commit don't block a request, and are named on
   the card.
 - The hooks run in Claude Code. Codex reads the same hook format, but this has
   not been run there. Any agent can use `flow` from a terminal.
