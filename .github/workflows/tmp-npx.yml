@@ -1,0 +1,17 @@
+name: tmp-npx
+on: {push: {branches: [claude/project-thread-3yhl0d]}}
+jobs:
+  t:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    env: {DISABLE_TELEMETRY: "1", NO_COLOR: "1"}
+    defaults: {run: {shell: bash}}
+    steps:
+      - run: |
+          mkdir p && cd p && git init -q
+          npx -y skills add CynaCons/PowerFlow -y | tail -12
+          ls -la .claude/skills .agents/skills; head -8 .claude/skills/powerflow/SKILL.md
+          git add -A; git ls-files -s
+          npx -y skills update powerflow -y | tail -5
+          npx -y skills remove powerflow -y | tail -3
+          ls -R .claude .agents || true
