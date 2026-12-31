@@ -42,6 +42,12 @@ versions, skill and links).
 - [x] One sentence on limits, stopping and picking up again in the skill [agent: claude-opus-5.6]
 - [x] Smoke test: python scripts/check.py [agent: claude-opus-5.6]
 
+### v0.9.2 — Install with npx (2026-12-31) (COMPLETE)
+**Goal:** Someone who finds PowerFlow can install, update and remove it with one command.
+- [x] `npx skills` install, update, remove and replacing a copied folder tried on Linux and Windows [agent: claude-opus-5.6]
+- [x] The command in the README, on the website and in the skill's update note [agent: claude-opus-5.6]
+- [x] Smoke test: python scripts/check.py [agent: claude-opus-5.6]
+
 ## Backlog
 - Measure whether the skill gives better results than a plain agent on finished work, not only on first answers
 - Revisit hooks if agents forget the skill or the plan (D23)

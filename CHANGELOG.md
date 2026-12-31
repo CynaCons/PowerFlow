@@ -3,6 +3,15 @@
 Release notes are the closed iterations of [PLAN.md](PLAN.md). This
 file's top section is the version, and the skill names the same one.
 
+## 0.9.2 — 2026-12-31
+
+**Install it with one command.** In your project, run
+`npx skills add CynaCons/PowerFlow`, then tell your agent: *"Set up PowerFlow in
+this project"*. Asking your agent to set it up from the link still works.
+
+If you copied the folder before, the same command replaces it. After that,
+`npx skills update powerflow` keeps it current.
+
 ## 0.9.1 — 2026-12-31
 
 **Limits for work you aren't there for.** Before it carries on alone, your agent

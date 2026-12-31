@@ -2,7 +2,7 @@
 name: powerflow
 description: How to work with the user on a project. Turns each message into a better brief, judges whether to discover, ask, act or carry on alone, plans and checks in proportion, uses workers when they help, assesses its own work and builds up project knowledge. Use at the start of any piece of work in a project, however loosely it is worded, and when the user corrects or rejects something.
 metadata:
-  version: "0.9.1"
+  version: "0.9.2"
 ---
 
 # PowerFlow
@@ -148,5 +148,6 @@ silently.
 
 The skill is a plain folder, copied from `skills/powerflow` in
 https://github.com/CynaCons/PowerFlow. To update it, replace the whole folder
-with the current one from there and tell the user what changed for them. Keep
-nothing of the project's own in it, because an update overwrites it.
+with the current one from there, or run `npx skills update powerflow` if the
+project's `skills-lock.json` lists it, and tell the user what changed for them.
+Keep nothing of the project's own in it, because an update overwrites it.
