@@ -2,7 +2,7 @@
 name: powerflow
 description: How to work with the user on a project. Turns each message into a better brief, judges whether to discover, ask, act or carry on alone, plans and checks in proportion, uses workers when they help, assesses its own work and builds up project knowledge. Use at the start of any piece of work in a project, however loosely it is worded, and when the user corrects or rejects something.
 metadata:
-  version: "0.9.0"
+  version: "0.9.1"
 ---
 
 # PowerFlow
@@ -52,6 +52,9 @@ Judge from the context and the previous turns what it is time for:
 - **Carry on alone**: they are away or want to be left out of it. Write down
   the intent you captured, improve the result against it until it is met or
   only they can take it further, and keep track of what you decided for them.
+  Settle beforehand what you will leave alone and how much the work is worth,
+  stop when you no longer make progress, and leave things so that a new session
+  can pick them up.
 
 No signal decides this by itself. Weigh what a wrong guess would cost them,
 what they have already answered, and whether they are around. The moment can

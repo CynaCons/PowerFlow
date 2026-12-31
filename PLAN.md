@@ -37,6 +37,11 @@ versions, skill and links).
 - [x] Set-up and update tried by a fresh agent [agent: claude-opus-5.6]
 - [x] Smoke test: python scripts/check.py [agent: claude-opus-5.6]
 
+### v0.9.1 — Limits for work done alone (2026-12-31) (COMPLETE)
+**Goal:** An agent that carries on alone knows what to leave alone and when to stop, and a new session can continue its work.
+- [x] One sentence on limits, stopping and picking up again in the skill [agent: claude-opus-5.6]
+- [x] Smoke test: python scripts/check.py [agent: claude-opus-5.6]
+
 ## Backlog
 - Measure whether the skill gives better results than a plain agent on finished work, not only on first answers
 - Revisit hooks if agents forget the skill or the plan (D23)

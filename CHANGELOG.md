@@ -3,6 +3,14 @@
 Release notes are the closed iterations of [PLAN.md](PLAN.md). This
 file's top section is the version, and the skill names the same one.
 
+## 0.9.1 — 2026-12-31
+
+**Limits for work you aren't there for.** Before it carries on alone, your agent
+settles what it won't touch and how much the work is worth. It stops when it no
+longer makes progress, and leaves things so that a new session can pick them up.
+
+To get it, tell your agent: *"update PowerFlow"*.
+
 ## 0.9.0 — 2026-12-22
 
 **No plugin any more.** PowerFlow is a plain folder in your project.
