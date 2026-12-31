@@ -86,15 +86,14 @@
 </div></section>
 
 <section class="pt-section pt-section-alt" id="install"><div class="pt-wrap pt-split">
-  <div><div class="pt-section-head"><h2 class="pt-display">Set it up with one sentence.</h2>
-  <p class="pt-lede">Your agent copies one folder of text files into your project and adds a line to <code>AGENTS.md</code>, so that later sessions use it too. After that, just talk.</p></div>
-  <p>Works with Claude Code, Codex and other agents that read skill folders. <a href="https://github.com/CynaCons/PowerFlow#quick-start">Do it by hand</a></p></div>
-  <figure class="pt-frame"><figcaption><span>say to your agent</span><span class="pt-badge">in your project</span></figcaption><pre class="pt-code"><span class="c">to set it up</span>
-<b>Set up PowerFlow from
-https://github.com/CynaCons/PowerFlow</b>
-
-<span class="c">to update it later</span>
-<b>Update PowerFlow</b></pre></figure>
+  <div><div class="pt-section-head"><h2 class="pt-display">One command, one sentence.</h2>
+  <p class="pt-lede">The command adds one folder of text files to your project. Your agent adds a line to <code>AGENTS.md</code>, so that later sessions use it too. After that, just talk.</p></div>
+  <p>Works with Claude Code, Codex and other agents that read skill folders. The command needs Node.js. <a href="https://github.com/CynaCons/PowerFlow#quick-start">Set it up without it</a></p></div>
+  <ol class="pf-setup">
+    <li><p>In your project, run</p><div class="pt-cmd-row"><div class="pt-cmd"><span class="pt-prompt">$</span><code>npx skills add CynaCons/PowerFlow</code><button class="pt-copy" type="button" data-copy>Copy</button></div></div></li>
+    <li><p>Tell your agent</p><div class="pt-cmd-row"><div class="pt-cmd"><code>Set up PowerFlow in this project</code><button class="pt-copy" type="button" data-copy>Copy</button></div></div></li>
+    <li><p>Later, to update</p><div class="pt-cmd-row"><div class="pt-cmd"><span class="pt-prompt">$</span><code>npx skills update powerflow</code><button class="pt-copy" type="button" data-copy>Copy</button></div></div></li>
+  </ol>
 </div></section>
 
 <section class="pt-section" id="questions"><div class="pt-wrap">

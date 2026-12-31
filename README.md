@@ -39,29 +39,42 @@ You talk to one agent, in whatever words come out. PowerFlow is the guidance it 
 
 ## Quick start
 
-Tell your agent, in your project:
+In your project, run this (it needs [Node.js](https://nodejs.org)):
 
-> Set up PowerFlow from https://github.com/CynaCons/PowerFlow
+```bash
+npx skills add CynaCons/PowerFlow
+```
 
-It copies one folder of text files into your project and adds a line to your `AGENTS.md`, so that
-every later session uses it. Commit them, and it works wherever the project is opened. After that,
-just talk.
+Then tell your agent:
 
-**To update**, say *"update PowerFlow"*. **To remove it**, delete the folder and the line.
+> Set up PowerFlow in this project
+
+The command adds one folder of text files, for Claude Code, Codex and other agents. Your agent adds a
+line to your `AGENTS.md`, so that every later session uses it. Commit both, and it works wherever the
+project is opened. After that, just talk.
+
+**Without Node.js**, tell your agent *"Set up PowerFlow from https://github.com/CynaCons/PowerFlow"*,
+and it does both steps.
+
+**To update**, run `npx skills update powerflow`, or say *"update PowerFlow"*. **To remove it**, run
+`npx skills remove powerflow` and delete the line.
 
 <details>
 <summary>What the agent does, or how to do it by hand</summary>
 
 1. Copy [`skills/powerflow`](skills/powerflow) from this repository to `.claude/skills/powerflow` in
    the project for Claude Code, or to `.agents/skills/powerflow` for Codex and other agents that read
-   that folder. Clone outside the project, so that nothing else stays behind. `npx skills add
-   CynaCons/PowerFlow` does this step too. To update, replace the whole folder.
+   that folder. Clone outside the project, so that nothing else stays behind. To update, replace the
+   whole folder. To remove it, delete the folder.
 2. Say in the project's `AGENTS.md` that agents load the `powerflow` skill when they start a piece of
    work, and make sure `CLAUDE.md` leads there if Claude Code is used.
    [The template](skills/powerflow/templates/AGENTS.md) has the wording. If there is no `AGENTS.md`
    yet, that paragraph is enough to start one. Add `knowledge/INDEX.md` from the templates too.
 
-For all your projects on one computer, use `~/.claude/skills/powerflow` instead.
+For all your projects on one computer, use `~/.claude/skills/powerflow` instead, or add `-g` to the
+`npx` command. The [`skills` command](https://github.com/vercel-labs/skills) is made by Vercel, not by
+PowerFlow. It reports installs anonymously to [skills.sh](https://skills.sh), unless you set
+`DISABLE_TELEMETRY=1`.
 
 </details>
 

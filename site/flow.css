@@ -12,3 +12,6 @@
 .pt-split>*{min-width:0}
 @media(max-width:860px){.pf-journey{grid-template-columns:minmax(0,1fr)}.pf-journey>li+li{border-left:0;border-top:1px solid var(--rule)}}
 .pf-journey+.pt-small{margin-top:14px}
+.pf-setup{margin:0;padding-left:22px;display:grid;grid-template-columns:minmax(0,1fr);gap:22px}
+.pf-setup p{margin:0}
+.pf-setup .pt-cmd-row{margin-top:8px}
