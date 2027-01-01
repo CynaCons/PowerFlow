@@ -2,7 +2,7 @@
   <img src="https://raw.githubusercontent.com/CynaCons/PowerFlow/main/site/family/marks/flow.svg" width="72" height="72" alt="">
 </p>
 
-<h1 align="center">PowerFlow</h1>
+<h1 align="center">PowerFlow: help your AI agent work out what you mean</h1>
 
 <p align="center">
   <b>Say it roughly. Get what you meant.</b><br>
@@ -108,14 +108,14 @@ separately: `claude mcp add --scope user powerplan -- uvx powerplan-mcp`.
 - It has not been shown to beat a plain agent. In a small blind test on first answers it won three of
   five new requests, mostly by a little. [The numbers](docs/DESIGN.md#what-isnt-known)
 
-## Part of the Power tools
+## Part of Power Tools for AI agents
 
 PowerFlow is one of nine local-first tools for working with coding agents. Each works on its
 own; together they cover the request, plan, work, talk, review and agreement.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/CynaCons/PowerFlow/main/site/family/power-tools-dark.svg">
-  <img alt="How the Power tools fit: PowerFlow works out what you mean and guides the work from your words to the answer. PowerPlan holds the plan, the Agent Board shows the work, PowerSpawn starts the agents. PowerScroll, PowerChannel, PowerRoadmap, PowerConsensus and PowerGit stand beside them." src="https://raw.githubusercontent.com/CynaCons/PowerFlow/main/site/family/power-tools-light.svg" width="100%">
+  <img alt="How Power Tools for AI agents fit together: PowerFlow works out what you mean and guides the work from your words to the answer. PowerPlan holds the plan, the Agent Board shows the work, PowerSpawn starts the agents. PowerScroll, PowerChannel, PowerRoadmap, PowerConsensus and PowerGit stand beside them." src="https://raw.githubusercontent.com/CynaCons/PowerFlow/main/site/family/power-tools-light.svg" width="100%">
 </picture>
 
 | Tool | What it is | With PowerFlow |
